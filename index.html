@@ -1,0 +1,1855 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Warehouse Simulator</title>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f5f6f8; --panel:#ffffff; --ink:#1a2230; --muted:#667085; --line:#e2e6ed; --grid:#e9ecf1;
+  --accent:#2f5fd0; --c-priv:#3b6fd4; --c-3pl:#d9822b; --c-hyb:#17907e; --c-pub:#8a5cc9;
+  --warn:#b54708; --good:#067647; --soft:#f0f3f8; --warnbg:#fff4e5;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme]){ color-scheme:dark; --bg:#0e1218; --panel:#161b23; --ink:#e7ebf2; --muted:#97a1b2; --line:#283040; --grid:#222a36;
+    --accent:#7aa2ff; --c-priv:#6e9bff; --c-3pl:#f0a35a; --c-hyb:#3cc4ae; --c-pub:#b79af0; --warn:#f6a05a; --good:#47cd89; --soft:#1c2230; --warnbg:#2a2217; }
+}
+:root[data-theme="dark"]{ color-scheme:dark; --bg:#0e1218; --panel:#161b23; --ink:#e7ebf2; --muted:#97a1b2; --line:#283040; --grid:#222a36;
+  --accent:#7aa2ff; --c-priv:#6e9bff; --c-3pl:#f0a35a; --c-hyb:#3cc4ae; --c-pub:#b79af0; --warn:#f6a05a; --good:#47cd89; --soft:#1c2230; --warnbg:#2a2217; }
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+h1{font-size:18px;margin:0}
+h2{font-size:15px;margin:0 0 8px}
+h3{font-size:13px;margin:0 0 6px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+small,.muted{color:var(--muted)}
+.wrap{max-width:1500px;margin:0 auto;padding:16px}
+header.top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:10px}
+header.top p{margin:2px 0 0;color:var(--muted)}
+button,select,input{font:inherit;color:inherit}
+button{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 11px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:disabled{cursor:not-allowed;opacity:.5}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600;padding:10px 22px;font-size:15px}
+:root[data-theme="dark"] button.primary,:root:not([data-theme]) button.primary{color:#0b1220}
+@media (prefers-color-scheme: light){:root:not([data-theme]) button.primary{color:#fff}}
+:root[data-theme="light"] button.primary{color:#fff}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:var(--panel);padding:5px 10px}
+.seg button[aria-pressed=true]{background:var(--accent);color:#fff}
+:root[data-theme="dark"] .seg button[aria-pressed=true]{color:#0b1220}
+@media (prefers-color-scheme: dark){:root:not([data-theme]) .seg button[aria-pressed=true]{color:#0b1220}}
+.ver{font-weight:700;font-size:13px;color:var(--muted);border:1px solid var(--line);border-radius:99px;padding:3px 10px;background:var(--panel)}
+.seg button{font-size:16px;line-height:1;padding:6px 12px}
+.famtbl th{white-space:nowrap;text-align:left;vertical-align:bottom}
+.famtbl td{padding:4px 5px;text-align:left;border-bottom:1px solid var(--line)}
+.famtbl input,.famtbl select{padding:4px 6px}
+.btns{display:flex;gap:6px;flex-wrap:wrap}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:14px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:10;padding-top:4px}
+.tabs button{border:0;border-bottom:3px solid transparent;border-radius:8px 8px 0 0;background:none;padding:9px 14px;color:var(--muted)}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
+.panel{display:none}.panel.on{display:block}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px;overflow-x:auto}
+.warn{background:var(--warnbg);border:1px solid var(--warn);border-left-width:4px;border-radius:8px;padding:8px 12px;margin:0 0 12px;font-size:13px}
+.warn ul{margin:4px 0 0 18px;padding:0}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px;align-items:start;margin-bottom:14px}
+.pgrid .card{margin:0}
+.subtabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
+.subtabs button{border:1px solid var(--line);background:var(--panel);color:var(--muted);border-radius:99px;padding:6px 14px;font-size:13px}
+.subtabs button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+:root[data-theme="dark"] .subtabs button[aria-pressed=true]{color:#0b1220}
+@media (prefers-color-scheme: dark){:root:not([data-theme]) .subtabs button[aria-pressed=true]{color:#0b1220}}
+body[data-mode="strategy"] .subtabs button.m2only{display:none}
+.ipane-hide{display:none!important}
+h2.sec{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:22px 0 8px;font-weight:700}
+table.lev td:nth-child(2),table.lev th:nth-child(2),table.lev td:last-child,table.lev th:last-child{text-align:left}
+.fields{display:grid;gap:7px}
+label.f{display:grid;grid-template-columns:1fr 150px;gap:8px;align-items:center}
+label.f .fl{display:block;line-height:1.25}
+label.f .fl small{display:inline;font-size:11px;color:var(--muted);margin-left:6px;white-space:nowrap}
+input[type=number],select{width:100%;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.seas{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-top:6px}
+.seas label{display:grid;gap:2px;font-size:11px;color:var(--muted)}
+.seas input{padding:3px 4px;font-size:12px}
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px}
+label.mode{display:flex;gap:10px;align-items:flex-start;border:2px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer}
+label.mode:has(input:checked){border-color:var(--accent);background:var(--soft)}
+label.mode small{display:block}
+body[data-mode="strategy"] .m2only{display:none}
+.runbar{position:sticky;bottom:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;box-shadow:0 -4px 14px rgba(0,0,0,.08);margin-top:6px}
+.runbar .msgs{flex:1;min-width:240px;font-size:13px}
+.msgs .err{color:var(--warn);font-weight:600}
+.warnbox{background:var(--warnbg);border-color:var(--warn);color:var(--ink);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.strat{background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--sc);border-radius:12px;padding:12px 14px;position:relative}
+.strat.best{outline:2px solid var(--sc);outline-offset:-1px}
+.strat .badge{position:absolute;top:8px;right:10px;background:var(--sc);color:#fff;font-size:11px;padding:2px 8px;border-radius:99px}
+.strat .big{font-size:24px;font-weight:700;margin:4px 0 2px;font-variant-numeric:tabular-nums}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media (max-width:1250px){.grid2{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:760px){.grid3{grid-template-columns:minmax(0,1fr)}}
+.kv{display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:13px}
+.kv span:nth-child(even){text-align:right;font-variant-numeric:tabular-nums}
+.reco{border-left:5px solid var(--accent);background:var(--soft)}
+.reco .t{font-size:17px;font-weight:700;margin-bottom:4px}
+.reco ul{margin:6px 0 0;padding-left:18px}
+.flag{color:var(--warn);font-weight:600}
+.ok{color:var(--good);font-weight:600}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:600;font-size:12px}
+table.diag td:last-child{text-align:left}
+table.diag td:first-child{white-space:nowrap}
+.lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted);margin-bottom:4px}
+.lg i{display:inline-block;width:18px;height:0;border-top:3px solid;vertical-align:middle;margin-right:5px}
+.lg b{display:inline-block;width:12px;height:12px;vertical-align:middle;margin-right:5px;border-radius:2px}
+.cw{position:relative}
+svg text{fill:var(--muted);font-size:11px}
+svg .grid{stroke:var(--grid);stroke-width:1}
+svg .axis{stroke:var(--muted);stroke-width:1}
+.tt{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.15);white-space:nowrap;z-index:5}
+.note{font-size:12px;color:var(--muted)}
+.prose h3{margin-top:12px}
+.prose ul{margin:4px 0 8px;padding-left:20px}
+.prose li{margin:3px 0}
+.prose code{background:var(--soft);padding:1px 5px;border-radius:4px;font-size:12.5px}
+details.doc>summary{cursor:pointer;font-weight:700;font-size:15px}
+details.doc[open]>summary{margin-bottom:8px}
+.ctlrow{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center;margin-bottom:12px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
+@media (max-width:1250px){.grid4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:760px){.grid4{grid-template-columns:minmax(0,1fr)}}
+.info{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;border:1px solid var(--muted);color:var(--muted);font-size:10px;cursor:help;margin-left:5px;vertical-align:middle;font-style:normal;flex:none;user-select:none}
+.info:hover,.info:focus{border-color:var(--accent);color:var(--accent);outline:none}
+#tip{position:fixed;z-index:1000;max-width:290px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:12px;line-height:1.35;box-shadow:0 6px 20px rgba(0,0,0,.25);pointer-events:none;display:none;text-transform:none;letter-spacing:0;font-weight:400}
+#ovl{position:fixed;inset:0;background:rgba(10,14,20,.55);display:none;align-items:center;justify-content:center;z-index:2000}
+#ovl.on{display:flex}
+#ovl .box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px 26px;width:340px;max-width:90vw}
+.bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;margin-top:10px}
+.bar>i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+table.diag th:last-child{text-align:left}
+table.diag td:last-child{white-space:normal}
+#errlog{margin-top:14px}
+#errlog summary{cursor:pointer;font-size:13px;color:var(--muted)}
+#errlog pre{white-space:pre-wrap;font-size:12px;background:var(--soft);padding:8px;border-radius:8px;max-height:200px;overflow:auto;margin:6px 0}
+table.scen td:last-child,table.scen th:last-child{text-align:right}
+.cl td{vertical-align:top;text-align:left}
+.cl td:first-child{white-space:nowrap;font-weight:700}
+footer{color:var(--muted);font-size:12px;margin-top:8px}
+</style>
+</head>
+<body data-mode="strategy">
+<div class="wrap">
+<header class="top">
+  <div>
+    <h1>Warehouse simulator · private, public, contract, hybrid</h1>
+    <p>Monte Carlo simulation of demand by product family, KPIs, safety stock and reverse analysis capacity → demand.</p>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center">
+    <span class="ver" id="ver" title="Tool version"></span>
+    <div class="seg" id="themeSeg" role="group" aria-label="Theme">
+      <button data-t="light" aria-pressed="false" aria-label="Light theme" title="Light">☀</button><button data-t="dark" aria-pressed="false" aria-label="Dark theme" title="Dark">☾</button>
+    </div>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button role="tab" aria-selected="true" data-tab="t1">1 · Input</button>
+  <button role="tab" aria-selected="false" data-tab="t2" disabled title="Available after running a simulation">2 · Results</button>
+  <button role="tab" aria-selected="false" data-tab="t3" disabled title="Available after running a simulation">3 · Sensitivity</button>
+  <button role="tab" aria-selected="false" data-tab="t4">4 · Diagnostics & limitations</button>
+  <button role="tab" aria-selected="false" data-tab="t5">5 · Scenario comparison</button>
+</nav>
+
+<!-- ===================== SHEET 1: INPUT ===================== -->
+<section class="panel on" id="t1">
+  <details class="card doc prose" id="modelDoc">
+    <summary>Model and assumptions</summary>
+    <h3>Warehouse types</h3>
+    <ul>
+      <li><b>Private</b>: owned (or exclusively used): fixed facility costs, per-position costs, <i>property taxes</i> (IMU/TARI), depreciation of the investment and variable costs. Maximum control, minimum flexibility.</li>
+      <li><b>Public</b> (pay-per-use): you pay only for what you use, with no minimum and no fee, but at higher unit rates and with immediate availability.</li>
+      <li><b>Contract</b> (dedicated 3PL): lower rates, but a fixed fee, a <b>contractual minimum</b> of positions billed even when empty, and a start-up lead time.</li>
+      <li><b>Hybrid</b>: private warehouse sized for the base requirement + public warehouse for peaks. «External only» families always stay in the contract warehouse.</li>
+    </ul>
+    <h3>Units</h3>
+    <ul>
+      <li><b>Demand</b> = outbound pallets per month (flow <code>F</code>). Occupied positions: <code>S = F × (days of cover/30 + safety stock) × positions/pallet</code>.</li>
+      <li><b>Safety stock</b>: <code>SS = z × σ<sub>monthly</sub> × √(lead time/30)</code> per family, with z from the service level. It is a deterministic amount added to the cover inventory.</li>
+      <li>Handling costs are per pallet processed (inbound + outbound together).</li>
+    </ul>
+    <h3>Simulated demand</h3>
+    <ul>
+      <li><code>F(t) = base × level × growth(t) × seasonality(month) × noise(t)</code>; <b>level</b>: one shock per scenario and family; <b>noise</b>: AR(1) with persistence ρ; <b>external rates</b>: lognormal multiplier per scenario.</li>
+      <li>Random numbers are common to all solutions (fixed seed): cost differences do not depend on sampling luck.</li>
+    </ul>
+    <h3>Costs</h3>
+    <ul>
+      <li><b>Private</b> (C positions): fixed = <code>facility + cost/position × C</code>; <i>property taxes</i> = <code>€/position × C</code>; depreciation = equivalent annual instalment of <code>inv./position × C + fixed inv.</code> over n years at rate r, reduced by the <b>residual value</b> at end of life and, if the horizon is shorter than the useful life, by any realization loss at the end of the horizon; variable = <code>storage × inventory + handling × flow</code>. Serviceable capacity: <code>min(C × max utilization, C × pallets/position/month)</code>; the excess is <b>unserved</b> (penalty €/pallet).</li>
+      <li><b>Public</b>: <code>storage rate × inventory + handling rate × flow + transport</code>, no fixed costs.</li>
+      <li><b>Contract</b>: storage on <code>max(inventory, minimum)</code> with a <b>tiered discount</b> above the threshold, + handling + transport + fixed fee + onboarding. Rates are <b>indexed</b> every year and <b>increase at renewal</b> (every «term»); if the horizon is shorter than the term, a share of the remaining commitment is paid as an <b>exit penalty</b>.</li>
+      <li><b>Inflation</b>: public, contract and private costs (not the investment) each grow at their own annual rate.</li>
+      <li><b>Hybrid</b>: the private warehouse serves up to its utilization limit, the excess goes to the public warehouse (onboarding only in scenarios where it is needed).</li>
+      <li><b>Maximum utilization</b>: default 80% (industry norm 75–80%): above it you get congestion and productivity losses, below it you pay for empty space.</li>
+    </ul>
+    <h3>Product families</h3>
+    <ul>
+      <li>Each family has its own demand, cover, <b>lead time</b>, seasonality and variability; shocks are correlated across families.</li>
+      <li>The private warehouse has two constraints: positions and handling. Each month the families fill it in priority order: first «Private only», then the free ones by saving per unit of capacity; the rest goes to the public warehouse (free families) or is unserved (constrained families).</li>
+    </ul>
+    <h3>KPI</h3>
+    <ul>
+      <li><b>Stockouts</b>: for each scenario, month and family, the gap between actual and planned demand over the lead time is compared with the safety stock; the dedicated panel shows achieved service, positions, stock holding cost and stockout cost (missing pallets × unit cost) as the target level varies, with the level at minimum total cost.</li>
+      <li><b>Break-even points</b>: volume thresholds (cost chart as demand varies) and parameter thresholds (Sensitivity sheet) beyond which the cheapest solution changes (bisection search with full optimization).</li>
+      <li><b>KPIs</b>: average utilization, service level, probability of serving 100%, average order fulfillment time, activation time, annual CO₂; each with its interpretation in the Results sheet.</li>
+    </ul>
+    <h3>Optimization and modes</h3>
+    <ul>
+      <li><b>Demand → Strategy</b>: the size of the private warehouse (pure and hybrid) is searched with a grid + refinement, minimizing the chosen criterion (expected, P75, P90, P95).</li>
+      <li><b>Capacity → Demand</b>: maximum average demand such that the peak fits within capacity with probability α; with a budget, maximum sustainable demand for each solution; with a <b>target demand</b>, required capacity, expansion cost and comparison with the alternatives; beyond the limit, cost and optimal size as demand grows.</li>
+      <li>In Capacity → Demand: target demand (required capacity and alternatives), probability of saturation over time, effect of individual levers (positions, utilization, handling, forecast, cover) and what happens beyond the limit.</li>
+      <li>What is not simulated and the simplifications: sheet 4.</li>
+    </ul>
+  </details>
+
+  <div class="card">
+    <h2>Analysis mode</h2>
+    <div class="modes">
+      <label class="mode"><input class="in" type="radio" name="mode" value="strategy" checked><span><b>Demand → Strategy</b><small>Given the demand, find the best trade-off between private, public, contract and hybrid (and the optimal size of the private warehouse).</small></span></label>
+      <label class="mode"><input class="in" type="radio" name="mode" value="cap"><span><b>Capacity → Demand</b><small>Given the capacity of the private warehouse, find the demand that can be met (and, optionally, how much it can sustain within a budget).</small></span></label>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Data source</h2>
+    <div class="btns">
+      <button id="bImport">Import parameters (JSON / CSV)</button>
+      <button id="bHist">Import demand history (CSV)</button>
+      <button id="bRandom">🎲 Randomize all data</button>
+      <button id="bExport">Export scenario (JSON)</button>
+      <button id="bExportCsv">Export parameters (CSV)</button>
+      <select id="caseSel" title="Load an example case" style="width:auto"><option value="">Example case…</option><option value="ecom">E-commerce (Q4 peak)</option><option value="food">Food and beverages</option><option value="ind">Stable B2B industrial</option><option value="pharma">Pharmaceutical</option></select>
+      <button id="bReset">Reset to defaults</button>
+      <input type="file" id="fileIn" accept=".json,.csv,.txt" hidden>
+      <input type="file" id="fileHist" accept=".csv,.txt" hidden>
+    </div>
+    <div class="note" style="margin-top:8px">The history is applied to: <select id="histTarget" style="width:auto"></select></div>
+    <div class="note" id="dataStat" style="margin-top:8px">You can edit every value by hand, import a file or generate random but plausible data (which you can then edit).</div>
+    <details style="margin-top:6px"><summary class="note" style="cursor:pointer">Import formats</summary>
+      <div class="note prose">
+        <ul>
+          <li><b>Parameters CSV</b>: one row per parameter, <code>id;value</code> (separator ; , or tab; decimal comma allowed). For seasonality: <code>stagionalita;1;0,9;…</code> (12 values). The easiest way: «Export parameters (CSV)», edit the file and re-import it. The JSON is the one from «Export scenario».</li>
+          <li><b>Demand history CSV</b>: one row per month, <code>YYYY-MM;pallets</code> or just <code>pallets</code> (in which case the first value is January). At least 12 months are required: it derives current average demand, seasonality, growth (if ≥24 months) and monthly variability.</li>
+        </ul>
+      </div>
+    </details>
+  </div>
+
+  <div class="subtabs" id="inTabs" role="group" aria-label="Input categories"></div>
+  <div class="card" id="famCard" data-pane="demand">
+    <div class="ctlrow"><h2 style="margin:0">Product families</h2><div class="btns"><button id="bAddFam">+ Add family</button></div></div>
+    <div class="note" style="margin-bottom:8px">Each family has its own turnover (days of cover), seasonality, variability and requirements. «Private only» = must be kept in the own warehouse; «External only» = cannot be kept there (e.g. temperature-controlled). Free families are allocated by the optimizer.</div>
+    <div id="famTbl" style="overflow-x:auto"></div>
+    <div class="note" id="famTot" style="margin-top:6px"></div>
+  </div>
+  <div id="form" class="pgrid"></div>
+
+  <div id="warnBox"></div>
+  <div class="runbar">
+    <button class="primary" id="bRun">▶ Run simulation</button>
+    <div class="msgs" id="runMsgs">Set the parameters and run the simulation: the Results and Sensitivity sheets open when it finishes.</div>
+  </div>
+</section>
+
+<!-- ===================== SHEET 2: RESULTS ===================== -->
+<section class="panel" id="t2">
+  <div id="ban2"></div>
+  <div class="ctlrow"><div class="note" id="runInfo"></div><div class="btns"><button id="bSave">＋ Save as scenario</button><button id="bCsv">Export results (CSV)</button></div></div>
+  <div id="resOut"></div>
+</section>
+
+<!-- ===================== SHEET 3: SENSITIVITY ===================== -->
+<section class="panel" id="t3">
+  <div id="ban3"></div>
+  <div id="sensOut"></div>
+</section>
+
+<!-- ===================== SHEET 4: DIAGNOSTICS & LIMITATIONS ===================== -->
+<section class="panel prose" id="t4">
+  <div id="ban4"></div>
+  <div class="card"><h2>Diagnostics of the last run</h2><div id="diagRun" class="note">No run yet: start a run from the Input sheet.</div></div>
+  <div class="grid2">
+    <div class="card"><h2>What the tool does NOT simulate</h2>
+      <ul>
+        <li><b>Multi-site network</b>: the engine has a single private warehouse.</li>
+        <li><b>Physical layout</b>: no zones, aisles or separate temperature areas; space is a single pool of positions.</li>
+        <li><b>Exact optimal allocation</b>: the priority between families is a fixed rule, not a month-by-month linear program.</li>
+        <li><b>Real contracts, beyond what is modelled</b>: finite supplier capacity, termination clauses with notice, reductions of the minimum, tiers also on handling, renegotiation during the term.</li>
+        <li><b>Transport</b> as a function of distance and transit time (only an average cost per pallet and a parametric average time).</li>
+        <li><b>Reorder policy</b>: stockouts are estimated by comparing actual and planned demand during the lead time with the safety stock; no reorder policy is simulated (reorder point, lot sizes, supplier delays). The «service» in the KPI table measures only the ability to handle volumes.</li>
+        <li><b>Discounting of cash flows</b>: costs indexed over the years are not discounted; the cost of capital enters only through depreciation.</li>
+        <li><b>End-of-life renewals</b> and reuse of the warehouse beyond the horizon; the residual value is a fixed percentage of the investment, not a market price.</li>
+        <li><b>Modularity</b>: private capacity is continuous; no construction or expansion time (activation time is only a KPI).</li>
+        <li><b>Taxation</b> beyond property taxes (leasing vs purchase, incentives).</li>
+        <li><b>Working capital</b> in the main costs (only as cost of capital in the levers), obsolescence, damage, variable insurance.</li>
+        <li><b>Step-wise staffing</b> and efficiency loss beyond the utilization limit (there is only a threshold).</li>
+        <li><b>Extreme heavy-tailed events</b> and demand–rate correlation; uncertainty on the seasonal profile.</li>
+      </ul></div>
+    <div class="card"><h2>What is taken as given</h2>
+      <ul>
+        <li><b>Linear costs</b> per pallet and per position (the only non-linearities: contractual minimum and utilization thresholds).</li>
+        <li><b>Steady state</b>: inventory = flow × cover/30 + safety stock; inbound = outbound.</li>
+        <li><b>One pallet processed per pallet of flow</b>.</li>
+        <li><b>Public warehouse unlimited and immediate</b>, at fixed rates (plus rate uncertainty).</li>
+        <li>The private warehouse is filled <b>first</b> according to priority; the excess goes to the public warehouse, even in the same month, and can be split.</li>
+        <li><b>Time and CO₂ KPIs</b>: average parameters per site, not computed from network and distances.</li>
+        <li><b>Truncated normal</b> shocks (level, noise) and <b>lognormal</b> (rates); scenarios are equally likely and independent.</li>
+        <li><b>Investment</b>: proportional to positions plus a fixed amount, constant instalment with a percentage residual value at end of life; at the end of the horizon the remaining book value is recovered, except for the realization loss specified.</li>
+        <li><b>Linear penalty</b> per unserved pallet.</li>
+        <li>Parameters are <b>known and correct</b>: parameter error is explored in the Sensitivity sheet.</li>
+      </ul></div>
+  </div>
+</section>
+<section class="panel" id="t5">
+  <div class="card"><div class="ctlrow"><h2 style="margin:0">Scenario comparison</h2><div class="btns"><button id="bSave2">＋ Save last run</button><button id="bScenCsv">Export comparison (CSV)</button><button id="bScenClear">Clear</button></div></div>
+    <div class="note">After a run, «Save as scenario» stores its results. Change the parameters (for example contract term, rates, demand), run again and save again: the scenarios (up to 8) are compared here side by side. The first one is the reference: for the others, the parameters that change are listed. Scenarios stay in the browser even after the page is closed.</div></div>
+  <div id="scenOut"></div>
+</section>
+<footer id="foot"></footer>
+<details id="errlog"><summary id="errSum">Runtime error log: no errors</summary>
+  <pre id="errBody"></pre><div class="btns"><button id="errCopy">Copy log</button><button id="errClear">Clear</button></div></details>
+</div>
+<div id="tip" role="tooltip"></div>
+<div id="ovl" role="alertdialog" aria-live="polite"><div class="box"><b>Calculating…</b><div class="note" id="ovlS" style="margin-top:4px"></div><div class="bar"><i id="ovlB"></i></div></div></div>
+<script>
+'use strict';
+const VERSION='v1.30';
+/* ---- runtime error log (first of all, to also capture startup errors) ---- */
+const ERRS=[];
+function renderErrLog(){
+  const b=document.getElementById('errBody'),s=document.getElementById('errSum');if(!b)return;
+  b.textContent=ERRS.map(e=>e.t.toLocaleTimeString('en-GB')+' ['+e.kind+'] '+e.msg+(e.src?' ('+e.src+')':'')).join('\n');
+  s.textContent=ERRS.length?'Runtime error log: '+ERRS.length+' error(s)':'Runtime error log: no errors';
+  s.style.color=ERRS.length?'var(--warn)':'';if(ERRS.length)document.getElementById('errlog').open=true;
+}
+function logErr(kind,msg,src){ERRS.push({t:new Date(),kind,msg:String(msg),src});renderErrLog()}
+window.addEventListener('error',e=>logErr('Error',e.message,(e.filename||'').split('/').pop()+':'+e.lineno));
+window.addEventListener('unhandledrejection',e=>logErr('Promise',(e.reason&&e.reason.message)||e.reason));
+(function(){const ce=console.error;console.error=function(...a){logErr('console.error',a.map(x=>(x&&x.message)||String(x)).join(' '));ce.apply(console,a)}})();
+/* ============================ GLOBAL PARAMETER SCHEMA ============================ */
+// [id, label, unit, default, step, min, pct?, hint, selectOptions?]
+const SCHEMA = [
+ {g:'Horizon and demand uncertainty', items:[
+  ['years','Horizon','years',3,1,1,0,'Simulated years (1–5). Costs are reported as an annual average.'],
+  ['sigL','Annual forecast error (σ)','%',15,1,0,1,'Standard deviation of the error on annual demand: one shock per scenario and family.'],
+  ['corr','Correlation between families','%',50,5,0,1,'How closely the level and monthly shocks of the families move together (0 = independent, 100 = identical).'],
+  ['rho','Monthly persistence','0–0.9',0.5,0.1,0,0,'AR(1) autocorrelation of monthly noise: high = abnormal months follow one another.'],
+  ['sigT','External rate uncertainty (σ)','%',8,1,0,1,'Variability of public and contract rates: lognormal multiplier, one per scenario.'],
+ ]},
+ {g:'Private warehouse · operations', items:[
+  ['cap','Available pallet positions','positions',2500,50,0,0,'Capacity of the existing private warehouse: reference in Demand → Strategy mode, capacity analyzed in Capacity → Demand.'],
+  ['util','Maximum utilization','%',80,1,30,1,'Share of positions you accept to fill. Industry norm 75–80%: above it you get congestion and productivity losses, below it you pay for empty space.'],
+  ['hpp','Pallets processable per position','pallets/month',3,0.5,0.1,0,'Handling capacity per position: limit on the number of pallets moving in/out each month.'],
+  ['cPos','Fixed costs per position','€/position/year',40,5,0,0,'Rent, utilities and maintenance proportional to capacity (excluding depreciation and taxes).'],
+  ['taxPos','Property taxes','€/position/year',6,1,0,0,'IMU, TARI and other taxes tied to ownership/use of the property: they apply only to the private warehouse (in public and contract they are included in the rates).'],
+  ['fixBase','Fixed facility costs','€/year',90000,5000,0,0,'Minimum staff, IT/WMS, insurance: due whenever the warehouse exists, regardless of capacity.'],
+  ['cStore','Variable storage cost','€/pallet/month',1,0.1,0,0,'Energy and consumables per pallet stored.'],
+  ['cMov','Handling cost','€/pallet',3.5,0.1,0,0,'Labor and equipment per pallet processed (inbound + outbound).'],
+  ['setupPriv','One-off start-up/expansion','€',0,5000,0,0,'Start-up expenses not capitalized: spread over the horizon.'],
+  ['penalty','Cost of an unserved pallet','€/pallet',35,5,0,0,'Penalty or emergency cost for a pallet the private warehouse cannot handle (pure private and constrained families).'],
+ ]},
+ {g:'Private warehouse · investment and depreciation', id:'capexCard', items:[
+  ['capexPos','Investment per position','€/position',180,10,0,0,'Racking, flooring, fire protection and systems proportional to capacity.'],
+  ['capexFix','Fixed investment','€',120000,10000,0,0,'Handling equipment, WMS, non-scalable installations.'],
+  ['life','Useful life','years',12,1,1,0,'Period over which the investment is depreciated.'],
+  ['wacc','Cost of capital (WACC)','%',7,0.5,0,1,'Rate used to convert the investment into an equivalent annual instalment.'],
+  ['salvPct','Residual value at end of useful life','% of investment',10,1,0,1,'How much of the investment is recovered (resale, reuse) at the end of the useful life: it reduces the annual instalment. 0 = no recovery.'],
+  ['realPct','Realizable value at end of horizon','% of residual value',100,5,0,1,'If the horizon is shorter than the useful life, at the end of the horizon the investment still has a book value (remaining balance): 100% = everything is recovered (resale or reuse at book value), below 100% the difference is a loss spread over the horizon.'],
+  ['capexSunk','Investment in existing positions','',0,1,0,0,'«Already incurred»: positions up to the available capacity do not weigh on the decision, only expansions carry investment cost.',[['0','Included'],['1','Already incurred']]],
+ ]},
+ {g:'Public warehouse (pay-per-use)', items:[
+  ['tStoreP','Storage rate','€/pallet/month',13,0.5,0,0,'Unit rate of the public warehouse: higher than the contract rate because there are no commitments.'],
+  ['tMovP','Handling rate','€/pallet',7.5,0.1,0,0,'Inbound + outbound, pay-per-use.'],
+  ['setupP','One-off onboarding','€',1000,500,0,0,'Service activation cost, due only if the service is used.'],
+ ]},
+ {g:'Contract warehouse · rates and fees', items:[
+  ['tStore','Storage rate','€/pallet/month',10.5,0.5,0,0,'Contract rate: lower than public in exchange for commitments (fee and minimum).'],
+  ['tMov','Handling rate','€/pallet',6,0.1,0,0,'Inbound + outbound under the contract.'],
+  ['tTrans','Additional transport','€/pallet',0,0.1,0,0,'Extra transfers to/from the external warehouse (applies to public and contract).'],
+  ['tFee','Fixed contract fee','€/year',24000,1000,0,0,'Due when the contract hosts structural volumes (pure 3PL or «External only» families).'],
+  ['tMin','Contractual minimum','positions/month',1200,50,0,0,'Positions billed even when empty (pure contract only).'],
+  ['setup3','One-off onboarding','€',5000,1000,0,0,'Migration and activation of the contract.'],
+ ]},
+ {g:'Contract warehouse · term and discounts', items:[
+  ['conDur','Contract term','years',3,1,1,0,'Years of commitment. If the horizon is shorter, the remaining commitment is partly paid as an exit penalty. At the end of each term the contract renews with the increase set below.'],
+  ['exitPct','Early exit penalty','% of remaining commitment',50,5,0,1,'Share of the fee and contractual minimum still owed if the horizon ends before the contract expires. Applied only to contracts actually used.'],
+  ['tTier','Discount tier','positions/month',1500,100,0,0,'Above this number of positions billed per month the contract storage rate drops (0 = no discount). Applies to the contract only.'],
+  ['tDisc','Discount above the tier','%',8,1,0,1,'Reduction of the storage rate on positions above the tier.'],
+ ]},
+ {g:'Indexation and renewals', items:[
+  ['idxCon','Contract indexation','%/year',2,0.5,0,1,'Annual increase of contract rates (ISTAT clause or similar).'],
+  ['renCon','Increase at contract renewal','%',5,1,0,1,'Increase applied when the term expires and the contract renews at market conditions.'],
+  ['idxPub','Annual public rate increase','%/year',3,0.5,0,1,'Pay-per-use rates follow the market faster.'],
+  ['idxPriv','Private cost inflation','%/year',2,0.5,0,1,'Annual increase of the private warehouse fixed costs, taxes and variable costs (not of the investment): needed for a like-for-like comparison with indexed external warehouses.'],
+ ]},
+ {g:'Safety stock', items:[
+  ['ssOn','Include safety stock','',1,1,0,0,'If «Yes», each family also occupies positions for safety stock: SS = z × monthly σ × √(lead time/30).',[['1','Yes'],['0','No']]],
+  ['slevel','Target service level','%',95,1,50,1,'Probability of not stocking out during the lead time: it determines the z factor (95% → 1.64).'],
+  ['soCost','Cost of a missing pallet','€/pallet',150,10,0,0,'Cost of each pallet that cannot be delivered because of a stockout: lost sale (margin), expedited shipping or customer penalty. It allows computing the service level that minimizes total cost.'],
+  ['stockVal','Value of a pallet in stock','€/pallet',600,50,0,0,'Average value of the goods tied up, used for the inventory holding cost.'],
+  ['hold','Inventory holding cost','%/year',15,1,0,1,'Annual cost of capital and risks on the stock, as a % of its value.'],
+ ]},
+ {g:'KPIs: times and CO₂', items:[
+  ['leadPriv','Private order fulfillment time','hours',24,1,0,0,'Average time from order to availability/shipment from the private warehouse.'],
+  ['leadExt','External order fulfillment time','hours',48,1,0,0,'Average time for the external warehouse (public or contract): includes the transfer.'],
+  ['actPriv','Private activation','weeks',52,1,0,0,'Time to make a private warehouse operational (construction/fit-out).'],
+  ['actCon','Contract activation','weeks',12,1,0,0,'Time to negotiate and start a 3PL contract.'],
+  ['actPub','Public activation','weeks',1,1,0,0,'Time to start using a pay-per-use public warehouse.'],
+  ['co2Sto','CO₂ private storage','kg/pallet/month',1.5,0.1,0,0,'Energy emissions per pallet stored in the private warehouse.'],
+  ['co2StoE','CO₂ external storage','kg/pallet/month',1.2,0.1,0,0,'Energy emissions per pallet stored in the external warehouse.'],
+  ['co2Mov','CO₂ handling','kg/pallet',0.4,0.1,0,0,'Emissions per pallet processed (handling equipment).'],
+  ['co2Tr','CO₂ external transfer','kg/pallet',2,0.1,0,0,'Emissions of the additional transport for pallets handled by the external warehouse.'],
+ ]},
+ {g:'Capacity → Demand', cls:'m2only', items:[
+  ['alpha','Required peak coverage','%',95,1,50,1,'Probability that the demand peak fits within capacity.'],
+  ['budget','Annual budget (0 = ignore)','€/year',450000,10000,0,0,'If > 0, computes the maximum demand sustainable in cost terms.'],
+  ['target','Target demand (0 = ignore)','pallets/month',2600,100,0,0,'Total demand you want to serve: the tool computes the required capacity, the expansion cost and compares the alternatives (expand, rely on public, optimized hybrid).'],
+ ]},
+ {g:'Sensitivity analysis', items:[
+  ['sensPct','Parameter variation (±)','%',20,5,5,1,'Size of the variation of each parameter in the Sensitivity sheet.'],
+ ]},
+];
+const PRESETS = {
+  'Flat':[1,1,1,1,1,1,1,1,1,1,1,1],
+  'Retail (Q4 peak)':[.80,.75,.85,.90,.95,.90,.85,.80,1.00,1.15,1.35,1.50],
+  'Beverages (summer peak)':[.70,.70,.80,.95,1.10,1.30,1.50,1.40,1.05,.85,.70,.75],
+};
+const SEAS_KEYS={flat:'Flat',retail:'Retail (Q4 peak)',bev:'Beverages (summer peak)'};
+const SEAS_OPTS=[['gen','General profile'],['flat','Flat'],['retail','Retail (Q4 peak)'],['bev','Beverages (summer peak)']];
+const LOC_OPTS=[[0,'Free'],[1,'Private only'],[2,'External only']];
+const LOC_NAME={0:'Free',1:'Private only',2:'External only'};
+const MESI=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const KEYS=['hyb','priv','pub','tpl'];
+const NAMES={priv:'Private',pub:'Public',tpl:'Contract',hyb:'Hybrid'};
+const COLOR={priv:'var(--c-priv)',pub:'var(--c-pub)',tpl:'var(--c-3pl)',hyb:'var(--c-hyb)'};
+const FAMCOL=['#3b6fd4','#d9822b','#17907e','#b54ac0','#b8a020'];
+const CRIT_LABEL={mean:'expected',p75:'P75',p90:'P90',p95:'P95'};
+const MODE_LABEL={strategy:'Demand → Strategy',cap:'Capacity → Demand'};
+const FAM_MAX=5;
+const FAM_DEFAULT=[
+  {name:'High turnover',flow:1000,cov:15,lt:5,growth:0,seas:'retail',seasInt:100,sigM:12,sp:1,hf:1,loc:0,hist:null},
+  {name:'Medium turnover',flow:700,cov:30,lt:7,growth:0,seas:'gen',seasInt:100,sigM:9,sp:1,hf:1,loc:0,hist:null},
+  {name:'Low turnover',flow:300,cov:60,lt:14,growth:0,seas:'flat',seasInt:100,sigM:7,sp:1,hf:0.6,loc:0,hist:null},
+];
+let FAMS=[];
+
+/* ============================ UTILITIES ============================ */
+const $=s=>document.querySelector(s);
+const LOCALE='en-US'; // centralized UI number formatting (CSV files keep the Italian-Excel convention: see csvNum)
+const nf=d=>new Intl.NumberFormat(LOCALE,{maximumFractionDigits:d});
+const f0=nf(0),f1=nf(1),f2=nf(2);
+const eur=v=>'€ '+f0.format(Math.round(v));
+const eurK=v=>Math.abs(v)>=1e6?f2.format(v/1e6)+' M':Math.abs(v)>=1e3?f0.format(v/1e3)+' k':f0.format(v);
+const pct=v=>f1.format(v*100)+'%';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function normInv(p){ // Acklam
+  const a=[-39.69683028665376,220.9460984245205,-275.9285104469687,138.357751867269,-30.66479806614716,2.506628277459239],
+  b=[-54.47609879822406,161.5858368580409,-155.6989798598866,66.80131188771972,-13.28068155288572],
+  c=[-.007784894002430293,-.3223964580411365,-2.400758277161838,-2.549732539343734,4.374664141464968,2.938163982698783],
+  d=[.007784695709041462,.3224671290700398,2.445134137142996,3.754408661907416];
+  p=Math.min(.9999,Math.max(.0001,p));let q,r;
+  if(p<.02425){q=Math.sqrt(-2*Math.log(p));return(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1)}
+  if(p>1-.02425){q=Math.sqrt(-2*Math.log(1-p));return-(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1)}
+  q=p-.5;r=q*q;return(((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q/(((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1);
+}
+// positions per pallet of monthly flow: cover + safety stock (if active), × positions/pallet
+function kspOf(q,f){return (f.cov/30+(q.ssOn?normInv(q.slevel)*f.sigM*Math.sqrt(Math.max(.1,f.lt)/30):0))*f.sp}
+function recalcKsp(q){q.fam.forEach(f=>f.ksp=kspOf(q,f))}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function gauss(r){let u=0;while(!u)u=r();const v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+function quant(sorted,q){return sorted[Math.min(sorted.length-1,Math.max(0,Math.floor(q*sorted.length)))]}
+const sortedCopy=a=>Float64Array.from(a).sort();
+function annuityFactor(r,n){return r>0?r/(1-Math.pow(1+r,-n)):1/n}
+// rata annua equivalente dell'investimento del privato con C posti
+// rata annua equivalente di un investimento: ammortamento con valore residuo a fine vita + perdita di realizzo a fine orizzonte
+function capexAnnRaw(p,capex){
+  const r=p.wacc,n=p.life,Y=Math.min(p.years,n),rem=n-Y,af=annuityFactor(r,n);
+  const A=af*capex*(1-p.salvPct*Math.pow(1+r,-n));
+  const bal=(r>0?A*(1-Math.pow(1+r,-rem))/r:A*rem)+p.salvPct*capex*Math.pow(1+r,-rem);
+  return A+(1-p.realPct)*bal/p.years;
+}
+function capexAnn(p,C){
+  const units=p.capexSunk?Math.max(0,C-p.cap):C,fix=p.capexSunk?0:p.capexFix;
+  return capexAnnRaw(p,p.capexPos*units+fix);
+}
+function cloneP(p){return {...p,seas:p.seas.slice(),fam:p.fam.map(f=>({...f,s:f.s.slice(),hist:null}))}}
+
+/* ============================ FORM ============================ */
+const normMean=a=>{const m=a.reduce((s,x)=>s+x,0)/a.length;return a.map(x=>x/m)};
+function newFam(i){return {name:'Family '+(i+1),flow:500,cov:30,lt:7,growth:0,seas:'gen',seasInt:100,sigM:10,sp:1,hf:1,loc:0,hist:null}}
+const ic=t=>`<i class="info" tabindex="0" data-tip="${esc(t)}">ⓘ</i>`;
+const PANES=[['demand','Demand & simulation'],['private','Private warehouse'],['public','Public (3PL)'],['contract','Contract'],['service','Service & KPIs'],['analysis','Analysis']];
+const PANE_OF={'Horizon and demand uncertainty':'demand','Private warehouse · operations':'private','Private warehouse · investment and depreciation':'private','Public warehouse (pay-per-use)':'public','Indexation and renewals':'public','Contract warehouse · rates and fees':'contract','Contract warehouse · term and discounts':'contract','Safety stock':'service','KPIs: times and CO₂':'service','Capacity → Demand':'analysis','Sensitivity analysis':'analysis'};
+let curPane='demand';
+function showPane(id){curPane=id;
+  document.querySelectorAll('[data-pane]').forEach(e=>e.classList.toggle('ipane-hide',e.dataset.pane!==id));
+  document.querySelectorAll('#inTabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.ptab===id));}
+function buildForm(){
+  let h=`<div class="card" data-pane="demand"><h2>Objective and simulation</h2><div class="fields">
+    <label class="f"><span class="fl">Decision criterion${ic('Annual cost statistic to minimize: the mean, or a percentile (P90 = cost exceeded in only 10% of scenarios) to be more prudent.')}<small>what to minimize</small></span>
+      <select class="in" id="in_crit"><option value="mean">Mean</option><option value="p75">P75</option><option value="p90">P90 (conservative)</option><option value="p95">P95 (very conservative)</option></select></label>
+    <label class="f"><span class="fl">Simulations${ic('Number of random demand scenarios: the more scenarios, the more stable the result but the slower the run.')}<small>Monte Carlo scenarios</small></span>
+      <select class="in" id="in_N"><option>500</option><option selected>1500</option><option>4000</option></select></label>
+    <label class="f"><span class="fl">Seed${ic('Number that initializes the random generator: same seed = same scenarios = reproducible results.')}<small>reproducibility</small></span>
+      <input class="in" type="number" id="in_seed" value="42" step="1"></label>
+  </div></div>`;
+  SCHEMA.forEach(sec=>{
+    h+=`<div class="card ${sec.cls||''}" data-pane="${PANE_OF[sec.g]}" ${sec.id?`id="${sec.id}"`:''}><h2>${sec.g}</h2><div class="fields">`;
+    sec.items.forEach(([id,label,unit,def,step,min,pc,hint,opts])=>{
+      const ctl=opts?`<select class="in" id="in_${id}">${opts.map(o=>`<option value="${o[0]}" ${+o[0]===def?'selected':''}>${o[1]}</option>`).join('')}</select>`
+        :`<input class="in" type="number" id="in_${id}" value="${def}" step="${step}" min="${min}">`;
+      h+=`<label class="f"><span class="fl">${label}${hint?ic(hint):''}<small>${unit}</small></span>${ctl}</label>`;
+    });
+    if(sec.id==='capexCard')h+='</div><div class="note" id="capexOut" style="margin-top:8px"></div>';else h+='</div>';
+    h+='</div>';
+  });
+  h+=`<div class="card" data-pane="demand"><h2>General seasonal profile</h2>
+    <div class="note">Used by families set to “General profile”.</div>
+    <label class="f" style="margin-top:6px"><span class="fl">Profile${ic('Monthly demand multipliers (1 = average month). They are normalized to a mean of 1.')}<small>normalized to mean 1</small></span>
+    <select id="seasPreset">${Object.keys(PRESETS).map((k,i)=>`<option ${i==1?'selected':''}>${k}</option>`).join('')}<option>Custom</option></select></label>
+    <div class="seas">${MESI.map((m,i)=>`<label>${m}<input class="in" type="number" id="seas${i}" step="0.05" min="0.05" value="1"></label>`).join('')}</div></div>`;
+  $('#form').innerHTML=h;
+  $('#inTabs').innerHTML=PANES.map(([id,l])=>`<button type="button" data-ptab="${id}">${l}</button>`).join('');
+  $('#inTabs').querySelectorAll('button').forEach(b=>b.onclick=()=>showPane(b.dataset.ptab));
+  showPane('demand');
+  applyPreset('Retail (Q4 peak)');
+  FAMS=FAM_DEFAULT.map(f=>({...f}));
+  renderFams();
+  updateCapexOut();
+}
+function applyPreset(name){const v=PRESETS[name];if(!v)return;v.forEach((x,i)=>$('#seas'+i).value=x)}
+function renderFams(){
+  const hd=(t,u,tip)=>`<th>${t}${tip?ic(tip):''}${u?`<br><small>${u}</small>`:''}</th>`;
+  let h=`<table class="famtbl"><thead><tr>${hd('Family')}${hd('Demand','pallets/month','Average pallets shipped out per month, today.')}${hd('Coverage','days','Days of demand held in inventory: determines the pallet positions occupied.')}${hd('Lead time','days','Replenishment time: together with monthly variability it determines safety stock.')}${hd('Growth','%/year','Annual demand growth of the family.')}${hd('Seasonality','','Monthly demand profile.')}${hd('Intensity','% of profile','100% = profile as is; 50% = half amplitude; 0 = flat.')}${hd('Monthly var.','σ %','Random month-to-month variability around the profile.')}${hd('Positions/pallet','×','Bulkiness: 1 = standard pallet, 2 = occupies twice the positions.')}${hd('Handling','× cost and capacity','Handling intensity per pallet: multiplies cost and capacity consumption.')}${hd('Site','','Free: the optimizer decides. Private only: must be in the private warehouse. External only: cannot be placed there (e.g. temperature-controlled), goes to the contract warehouse.')}<th></th></tr></thead><tbody>`;
+  const inp=(i,k,v,w,step)=>`<input class="in famin" data-fi="${i}" data-fk="${k}" type="number" value="${v}" step="${step||1}" style="width:${w||76}px">`;
+  FAMS.forEach((f,i)=>{
+    const so=SEAS_OPTS.concat(f.hist?[['hist','From history']]:[]);
+    h+=`<tr><td><input class="in famin" data-fi="${i}" data-fk="name" type="text" value="${esc(f.name)}" style="width:150px"></td>
+      <td>${inp(i,'flow',f.flow,80,50)}</td><td>${inp(i,'cov',f.cov,64)}</td><td>${inp(i,'lt',f.lt,56)}</td><td>${inp(i,'growth',f.growth,64)}</td>
+      <td><select class="in famin" data-fi="${i}" data-fk="seas">${so.map(o=>`<option value="${o[0]}" ${o[0]===f.seas?'selected':''}>${o[1]}</option>`).join('')}</select></td>
+      <td>${inp(i,'seasInt',f.seasInt,64,10)}</td><td>${inp(i,'sigM',f.sigM,64)}</td><td>${inp(i,'sp',f.sp,64,.1)}</td><td>${inp(i,'hf',f.hf,64,.1)}</td>
+      <td><select class="in famin" data-fi="${i}" data-fk="loc">${LOC_OPTS.map(o=>`<option value="${o[0]}" ${+f.loc===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select></td>
+      <td><button data-delfam="${i}" title="Remove" ${FAMS.length<=1?'disabled':''}>✕</button></td></tr>`;
+  });
+  $('#famTbl').innerHTML=h+'</tbody></table>';
+  $('#bAddFam').disabled=FAMS.length>=FAM_MAX;
+  const ht=$('#histTarget');
+  if(ht){const cur=ht.value;ht.innerHTML=`<option value="all">All families (pro rata)</option>`+FAMS.map((f,i)=>`<option value="${i}">${esc(f.name)}</option>`).join('');if([...ht.options].some(o=>o.value===cur))ht.value=cur}
+  updateFamTot();
+}
+function updateFamTot(){
+  const p=readParams();
+  $('#famTot').innerHTML=`Total: <b>${f0.format(p.flowTot)}</b> pallets/month · average inventory <b>${f0.format(Math.round(p.stockAvg))}</b> pallet positions${p.ssOn?' (safety stock included)':''}.`;
+}
+function famShape(f,gen){
+  let base=f.seas==='gen'?gen:f.seas==='hist'&&f.hist?normMean(f.hist):PRESETS[SEAS_KEYS[f.seas]]?normMean(PRESETS[SEAS_KEYS[f.seas]]):Array(12).fill(1);
+  return normMean(base.map(x=>Math.max(.05,1+(x-1)*f.seasInt)));
+}
+function readParams(){
+  const p={};
+  SCHEMA.forEach(s=>s.items.forEach(([id,,,def,,min,pc])=>{
+    let v=parseFloat($('#in_'+id).value);if(!isFinite(v))v=def;if(v<min)v=min;
+    p[id]=pc?v/100:v;
+  }));
+  p.mode=document.querySelector('input[name=mode]:checked').value;
+  p.years=Math.min(5,Math.max(1,Math.round(p.years)));
+  p.rho=Math.min(.9,Math.max(0,p.rho));p.corr=Math.min(1,Math.max(0,p.corr));
+  p.util=Math.min(1,Math.max(.3,p.util));p.ssOn=p.ssOn?1:0;p.slevel=Math.min(.999,Math.max(.5,p.slevel));
+  p.alpha=Math.min(.999,Math.max(.5,p.alpha));
+  p.sensPct=Math.min(.5,Math.max(.05,p.sensPct||.2));
+  p.life=Math.max(1,p.life);p.salvPct=Math.min(.9,Math.max(0,p.salvPct));p.realPct=Math.min(1,Math.max(0,p.realPct));p.capexSunk=p.capexSunk?1:0;
+  p.crit=$('#in_crit').value;p.N=+$('#in_N').value;p.seed=parseInt($('#in_seed').value)||1;
+  const raw=[...Array(12).keys()].map(i=>Math.max(.05,parseFloat($('#seas'+i).value)||1));p.seas=normMean(raw);
+  const n=(v,d,lo)=>{v=parseFloat(v);if(!isFinite(v))v=d;return Math.max(lo,v)};
+  p.fam=FAMS.map(f=>{
+    const o={name:String(f.name||'Family'),flow:n(f.flow,0,0),cov:n(f.cov,30,1),lt:n(f.lt,7,.1),growth:Math.max(-.5,n(f.growth,0,-50)/100),
+      seas:f.seas,seasInt:n(f.seasInt,100,0)/100,sigM:n(f.sigM,10,0)/100,sp:n(f.sp,1,.1),hf:n(f.hf,1,.1),loc:+f.loc||0,hist:f.hist};
+    o.s=famShape(o,p.seas);o.ksp=kspOf(p,o);return o;
+  });
+  p.flowTot=p.fam.reduce((s,f)=>s+f.flow,0);
+  p.stockAvg=p.fam.reduce((s,f)=>s+f.flow*f.ksp,0);
+  p.stockElig=p.fam.reduce((s,f)=>s+(f.loc!==2?f.flow*f.ksp:0),0);
+  return p;
+}
+function updateCapexOut(){
+  const p=readParams(),af=annuityFactor(p.wacc,p.life);
+  const tot=capexAnnRaw(p,p.capexPos*p.cap+p.capexFix);
+  $('#capexOut').innerHTML=`Depreciation factor: <b>${f2.format(af*100)}%</b> per year (WACC ${f1.format(p.wacc*100)}%, ${f0.format(p.life)} years; residual value ${f0.format(p.salvPct*100)}%${p.realPct<1?', resale value at end of horizon '+f0.format(p.realPct*100)+'%':''}) → equivalent annual cost with ${f0.format(p.cap)} positions: <b>${eur(tot)}</b> (${eur(tot/Math.max(1,p.cap))}/position)${p.capexSunk?'. With “already incurred” this amount is excluded from the comparison for existing positions.':'.'}`;
+}
+function validate(p){
+  const errors=[],warnings=[];
+  if(p.mode==='strategy'&&p.flowTot<=0)errors.push('Total demand must be greater than zero.');
+  if(p.mode==='cap'&&p.cap<=0)errors.push('In Capacity → Demand mode, available pallet positions must be > 0.');
+  if(p.mode==='cap'&&p.stockElig<=0)errors.push('In Capacity → Demand mode, at least one family not restricted to external sites is required.');
+  if(p.tMin>p.stockAvg&&p.flowTot>0)warnings.push(`The contractual minimum (${f0.format(p.tMin)} positions) exceeds average inventory (${f0.format(Math.round(p.stockAvg))}): under the pure contract option you pay for empty positions.`);
+  if(p.sigL>.4)warnings.push('Very high annual forecast error (>40%): results will be dominated by uncertainty.');
+  if(p.util<.75&&p.flowTot>0)warnings.push('Maximum utilization below 75% (industry norm 75–80%): the private warehouse is oversized and empty space is paid for.');
+  if(p.util>.85)warnings.push('Maximum utilization above 85%: beyond the 75–80% norm, congestion and productivity losses increase; these are not modeled.');
+  if(p.tStoreP<p.tStore||p.tMovP<p.tMov)warnings.push('Public warehouse rates are lower than contract rates: normally public costs more (no commitments).');
+  if(p.conDur>p.years&&p.exitPct>0)warnings.push(`The contract lasts ${f0.format(p.conDur)} years but the horizon is ${f0.format(p.years)}: ${f0.format(p.exitPct*100)}% of the remaining commitment is paid as an exit penalty (in solutions with a contract).`);
+  if(p.tTier>0&&p.tDisc>0&&p.tTier<p.tMin)warnings.push('The discount tier is below the contractual minimum: the discount already applies to all billed positions.');
+  if(p.mode==='strategy'&&p.cap*p.util<p.stockElig)warnings.push('Available capacity does not even cover the average inventory of the families not restricted to external sites.');
+  if(p.fam.some(f=>f.loc===1)&&p.fam.some(f=>f.loc===2))warnings.push('There are “Private only” and “External only” families: pure solutions are not feasible and are penalized at the unserved pallet cost.');
+  else if(p.fam.some(f=>f.loc===2))warnings.push('“External only” families: the pure private option cannot serve them (unserved pallet cost).');
+  else if(p.fam.some(f=>f.loc===1))warnings.push('“Private only” families: the pure public and contract options cannot serve them (unserved pallet cost).');
+  if(p.mode==='cap'&&p.budget>0&&p.budget<p.fixBase)warnings.push('The budget is below the fixed structural costs of the private warehouse.');
+  if(p.wacc===0)warnings.push('WACC = 0%: the investment is depreciated linearly with no cost of capital.');
+  return {errors,warnings};
+}
+
+/* ============================ DATI: CASUALI / IMPORT ============================ */
+const rnd=(a,b)=>a+Math.random()*(b-a),lrnd=(a,b)=>Math.exp(rnd(Math.log(a),Math.log(b))),rto=(v,s)=>Math.round(v/s)*s;
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+function setVal(id,v){const el=document.getElementById('in_'+id);if(el){el.value=v;return true}return false}
+function setStat(t,cls){const e=$('#dataStat');e.textContent=t;e.className='note '+(cls||'')}
+function randomize(){
+  const types=[
+    {name:'High turnover',cov:[8,18],lt:[3,7],hf:[1,1.3],sp:[1,1],sig:[10,16]},
+    {name:'Medium turnover',cov:[22,40],lt:[5,10],hf:[.9,1.1],sp:[1,1.1],sig:[7,12]},
+    {name:'Low turnover',cov:[50,90],lt:[10,20],hf:[.4,.8],sp:[1,1.1],sig:[5,10]},
+    {name:'Bulky products',cov:[25,50],lt:[7,14],hf:[.8,1.2],sp:[1.5,2.2],sig:[6,12]},
+    {name:'Temperature-controlled',cov:[10,25],lt:[4,10],hf:[1,1.4],sp:[1,1.3],sig:[8,14]},
+  ];
+  const nFam=Math.round(rnd(2,4)),total=rto(lrnd(800,5500),50),w=Array.from({length:nFam},()=>rnd(.5,1.5)),ws=w.reduce((a,b)=>a+b,0);
+  FAMS=[];
+  const chosen=types.slice(0,3).concat(Math.random()<.5?[types[3]]:[types[4]]).slice(0,nFam);
+  chosen.forEach((t,i)=>{
+    const seasKey=pick(['gen','flat','retail','bev']);
+    FAMS.push({name:t.name,flow:Math.max(50,rto(total*w[i]/ws,50)),cov:Math.round(rnd(...t.cov)),lt:Math.round(rnd(...t.lt)),growth:+rnd(-2,8).toFixed(1),seas:seasKey,seasInt:Math.round(rnd(60,120)/10)*10,
+      sigM:Math.round(rnd(...t.sig)),sp:+rnd(...t.sp).toFixed(1),hf:+rnd(...t.hf).toFixed(1),
+      loc:(t.name==='Temperature-controlled'&&Math.random()<.5)?2:0,hist:null});
+  });
+  const st=FAMS.reduce((s,f)=>s+f.flow*f.cov/30*f.sp*1.1,0),tS=+rnd(8,14).toFixed(1),tM=+rnd(4,8).toFixed(1);
+  const v={years:Math.round(rnd(2,5)),sigL:Math.round(rnd(6,25)),corr:Math.round(rnd(20,70)/5)*5,rho:+rnd(.2,.7).toFixed(1),sigT:Math.round(rnd(3,14)),
+    cap:rto(st*rnd(.9,1.6),50),util:Math.round(rnd(75,85)),taxPos:Math.round(rnd(3,10)),slevel:Math.round(rnd(90,99)),hpp:+rnd(2,6).toFixed(1),
+    cPos:Math.round(rnd(30,55)),fixBase:rto(total*rnd(30,55),5000),cStore:+rnd(.5,2).toFixed(1),cMov:+rnd(2.5,4.5).toFixed(1),
+    setupPriv:rto(rnd(0,100000),5000),penalty:rto(Math.max(rnd(40,120),3*(tS*1.4+tM*1.4)),5),
+    capexPos:rto(rnd(120,260),10),capexFix:Math.max(20000,rto(st*rnd(40,90),10000)),life:Math.round(rnd(8,20)),salvPct:Math.round(rnd(0,20)),realPct:Math.round(rnd(70,100)/5)*5,wacc:+rnd(5,10).toFixed(1),capexSunk:0,
+    tStore:tS,tMov:tM,tStoreP:+(tS*rnd(1.15,1.4)).toFixed(1),tMovP:+(tM*rnd(1.15,1.4)).toFixed(1),setupP:rto(rnd(500,3000),500),tTrans:+rnd(0,1.5).toFixed(1),tFee:rto(rnd(10000,45000),1000),
+    tMin:rto(st*rnd(.5,.9),50),setup3:rto(rnd(2000,15000),1000),conDur:Math.round(rnd(2,5)),exitPct:Math.round(rnd(30,70)),tTier:rto(st*rnd(.6,1),50),tDisc:Math.round(rnd(4,12)),idxCon:+rnd(1,3).toFixed(1),renCon:Math.round(rnd(3,8)),idxPub:+rnd(2,4).toFixed(1),idxPriv:+rnd(1.5,3).toFixed(1),
+    alpha:Math.round(rnd(90,99)),budget:rto(total*12*rnd(15,19),10000)};
+  for(const id in v)setVal(id,v[id]);
+  const keys=Object.keys(PRESETS).slice(1),base=PRESETS[pick(keys)];
+  base.forEach((x,i)=>$('#seas'+i).value=+(x*(1+rnd(-.1,.1))).toFixed(2));
+  $('#seasPreset').value='Custom';
+  renderFams();
+  setStat(`Randomized data (${FAMS.length} families, plausible values): edit them as you like before running the simulation.`,'ok');
+  markStale();
+}
+function parseNum(s){
+  s=String(s).trim().replace(/\s/g,'');
+  if(/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s))s=s.replace(/\./g,'').replace(',','.');else s=s.replace(',','.');
+  return /^-?(\d+\.?\d*|\.\d+)(e-?\d+)?$/i.test(s)?parseFloat(s):NaN;
+}
+function splitLine(l,sep){return l.split(sep).map(x=>x.trim().replace(/^"(.*)"$/,'$1').replace(/""/g,'"'))}
+const cleanLines=text=>text.replace(/^\uFEFF/,'').split(/\r?\n/).map(l=>l.trim()).filter(l=>l&&!l.startsWith('#')&&!/^sep=/i.test(l));
+function detectSep(lines){const l=lines.find(x=>x)||'';return l.includes(';')?';':l.includes('\t')?'\t':','}
+function applyParamObject(o){
+  let n=0;const unk=[];
+  // compatibilità con scenari v1.1 (famiglia unica)
+  if(!Array.isArray(o.fam)&&(o.flow!==undefined||o.in_flow!==undefined)){
+    const g=k=>o[k]!==undefined?o[k]:o['in_'+k];
+    FAMS=[{...newFam(0),name:'Family 1',flow:+g('flow')||2000,cov:+g('cov')||30,growth:+g('growth')||0,sigM:+g('sigM')||10}];n+=4;renderFams();
+  }
+  Object.keys(o).forEach(k0=>{
+    const k=k0.replace(/^in_/,'');
+    if(k==='fam'&&Array.isArray(o.fam)){FAMS=o.fam.slice(0,FAM_MAX).map((f,i)=>({...newFam(i),...f}));renderFams();n+=FAMS.length;return}
+    if(['flow','cov','growth','sigM'].includes(k)&&!Array.isArray(o.fam))return;
+    if(k==='mode'){const r=document.querySelector(`input[name=mode][value=${o[k0]}]`);if(r){r.checked=true;document.body.dataset.mode=o[k0];n++}return}
+    if(k==='seasPreset'||k==='version')return;
+    const m=k.match(/^f(\d+)_(\w+)$/);
+    if(m){const i=+m[1]-1;if(i<0||i>=FAM_MAX)return;while(FAMS.length<=i)FAMS.push(newFam(FAMS.length));
+      const key=m[2];if(!(key in newFam(0))||key==='hist'){unk.push(k0);return}
+      FAMS[i][key]=['name','seas'].includes(key)?String(o[k0]):+o[k0];n++;return}
+    const el=document.getElementById('in_'+k)||document.getElementById(k);
+    if(el){el.value=o[k0];n++}else unk.push(k0);
+  });
+  return {n,unk};
+}
+function importParams(text,name){
+  let o={},seasVals=null;
+  if(/\.json$/i.test(name)){o=JSON.parse(text.replace(/^\uFEFF/,''))}
+  else{
+    const lines=cleanLines(text),sep=detectSep(lines);
+    const byLabel={};SCHEMA.forEach(s=>s.items.forEach(it=>byLabel[it[1].toLowerCase()]=it[0]));
+    lines.forEach(l=>{
+      const c=splitLine(l,sep),key=c[0].toLowerCase();
+      if(key==='stagionalita'||key==='stagionalità'){const vals=c.slice(1).map(parseNum).filter(x=>isFinite(x));if(vals.length>=12)seasVals=vals.slice(0,12);return}
+      if(key==='mode'||key==='modalita'||key==='modalità'){o.mode=(c[1]||'').toLowerCase().startsWith('cap')?'cap':'strategy';return}
+      if(/^f\d+_(name|seas)$/.test(key)){o[key]=c[1];return}
+      const val=c.slice(1).map(parseNum).find(x=>isFinite(x));
+      if(val===undefined)return;
+      o[byLabel[key]||c[0]]=val;
+    });
+  }
+  const r=applyParamObject(o);
+  if(Array.isArray(o.fam)===false&&Object.keys(o).some(k=>/^f\d+_/.test(k)))renderFams();
+  if(seasVals){seasVals.forEach((x,i)=>$('#seas'+i).value=x);$('#seasPreset').value='Custom'}
+  return r;
+}
+function importHistory(text){
+  const lines=cleanLines(text),sep=detectSep(lines),vals=[],mon=[];let withDates=true;
+  lines.forEach(l=>{
+    const c=splitLine(l,sep),v=parseNum(c[c.length-1]);if(!isFinite(v))return;
+    let m=null;if(c.length>1){const d=c[0].match(/^(\d{4})[-\/](\d{1,2})/)||c[0].match(/^(\d{1,2})[-\/](\d{4})/);if(d){m=(+(d[1].length===4?d[2]:d[1]))-1}}
+    if(m===null)withDates=false;vals.push(v);mon.push(m);
+  });
+  const n=vals.length;if(n<12)throw new Error('At least 12 months of history are required (found '+n+').');
+  const mm=mon.map((m,i)=>withDates&&m!==null?((m%12)+12)%12:i%12);
+  const avg=a=>a.reduce((s,x)=>s+x,0)/a.length,useTrend=n>=24;
+  // crescita: rapporto tra gli ultimi 12 mesi e i 12 precedenti (non confusa dalla stagionalità)
+  const g=useTrend?avg(vals.slice(n-12))/avg(vals.slice(n-24,n-12))-1:0,mL=avg(vals.slice(n-12)),mAll=avg(vals);
+  const trend=i=>useTrend?mL*Math.pow(1+g,(i-(n-6.5))/12):mAll;
+  const sum=Array(12).fill(0),cnt=Array(12).fill(0);
+  vals.forEach((v,i)=>{sum[mm[i]]+=v/trend(i);cnt[mm[i]]++});
+  let seas=sum.map((s,i)=>cnt[i]?s/cnt[i]:1);seas=normMean(seas);
+  const res=vals.map((v,i)=>v/(trend(i)*seas[mm[i]])-1),mr=avg(res);
+  const sd=Math.sqrt(res.reduce((s,x)=>s+(x-mr)*(x-mr),0)/Math.max(1,n-1));
+  const flow=trend(n-1),growth=useTrend?g:null,sigM=Math.min(50,+(sd*100).toFixed(1));
+  const tgt=$('#histTarget').value;let where;
+  const sv=seas.map(x=>+x.toFixed(3));
+  if(tgt==='all'){
+    const tot=FAMS.reduce((s,f)=>s+(+f.flow||0),0)||1;
+    FAMS.forEach(f=>{f.flow=Math.round(f.flow*flow/tot);if(growth!==null)f.growth=+(growth*100).toFixed(1);f.sigM=sigM;f.seas='gen';f.seasInt=100});
+    sv.forEach((x,i)=>$('#seas'+i).value=x);$('#seasPreset').value='Custom';where='all families (pro rata)';
+  }else{
+    const f=FAMS[+tgt];f.flow=Math.round(flow);if(growth!==null)f.growth=+(growth*100).toFixed(1);f.sigM=sigM;f.seas='hist';f.hist=sv;f.seasInt=100;where='«'+f.name+'»';
+  }
+  renderFams();
+  return `History of ${n} months${withDates?'':' (first value = January)'} applied to ${where}: current demand ${f0.format(Math.round(flow))} pallets/month, seasonality updated, monthly variability ${f1.format(sd*100)}%${growth!==null?`, growth ${f1.format(growth*100)}%/year`:' (growth not estimated: at least 24 months required)'}. The annual forecast error cannot be estimated from the history.`;
+}
+// CSV per Excel italiano: prima riga «sep=;», separatore «;», UTF-8 con BOM, virgola decimale, nessun separatore delle migliaia
+const csvNum=v=>String(v).replace('.',',');
+function csvCell(v){
+  if(typeof v==='number')return isFinite(v)?csvNum(+v.toPrecision(12)):'';
+  v=String(v==null?'':v);return /[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
+}
+function csvText(rows){return '\uFEFF'+'sep=;\r\n'+rows.map(r=>r.map(csvCell).join(';')).join('\r\n')+'\r\n'}
+function downloadCsv(name,rows){download(name,csvText(rows),'text/csv;charset=utf-8')}
+function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+function collect(){
+  const o={};document.querySelectorAll('.in').forEach(e=>{if(!e.id)return;if(e.type==='radio'){if(e.checked)o.mode=e.value}else o[e.id.replace(/^in_/,'')]=e.value});
+  o.seasPreset=$('#seasPreset').value;o.fam=FAMS.map(f=>({...f}));o.version=VERSION;return o;
+}
+
+/* ============================ MOTORE ============================ */
+let DR=null,DRkey='';
+function getDraws(N,seed){
+  const key=N+'/'+seed;if(key===DRkey)return DR;
+  const Mmax=60,J=6,r=mulberry32(seed);
+  const L=new Float64Array(N*J),T=new Float64Array(N),Z=new Float64Array(N*J*Mmax);
+  for(let i=0;i<N;i++){
+    T[i]=gauss(r);
+    for(let j=0;j<J;j++)L[i*J+j]=gauss(r);
+    for(let j=0;j<J;j++)for(let m=0;m<Mmax;m++)Z[(i*J+j)*Mmax+m]=gauss(r);
+  }
+  DR={N,Mmax,J,L,T,Z};DRkey=key;return DR;
+}
+// Domanda per famiglia: D.fam[f][i*M+m] pallet/mese. S = posti richiesti, H = pallet processati
+// (solo famiglie ammesse nel privato); T = flusso totale. scale moltiplica tutte le domande.
+function buildDemand(p,dr,n,scale){
+  n=Math.min(n,dr.N);
+  const M=p.years*12,nF=p.fam.length;
+  const fam=p.fam.map(()=>new Float64Array(n*M)),S=new Float64Array(n*M),H=new Float64Array(n*M),T=new Float64Array(n*M),tm=new Float64Array(n);
+  const a=p.rho,b=Math.sqrt(1-a*a),ca=Math.sqrt(p.corr),cb=Math.sqrt(1-p.corr);
+  const gf=p.fam.map(f=>{const g=new Float64Array(M);for(let m=0;m<M;m++)g[m]=f.flow*scale*Math.pow(1+f.growth,m/12)*f.s[m%12];return g});
+  const ksp=p.fam.map(f=>f.ksp),hf=p.fam.map(f=>f.hf),el=p.fam.map(f=>f.loc!==2);
+  for(let i=0;i<n;i++){
+    tm[i]=Math.exp(p.sigT*dr.T[i]-.5*p.sigT*p.sigT);
+    const zc=(i*dr.J)*dr.Mmax;
+    for(let f=0;f<nF;f++){
+      const fo=p.fam[f],lvl=Math.max(.3,1+p.sigL*(ca*dr.L[i*dr.J]+cb*dr.L[i*dr.J+1+f]));
+      const zf=(i*dr.J+1+f)*dr.Mmax,Ff=fam[f],g=gf[f];let e=0;
+      for(let m=0;m<M;m++){
+        const z=ca*dr.Z[zc+m]+cb*dr.Z[zf+m];e=m===0?z:a*e+b*z;
+        const F=g[m]*lvl*Math.max(.2,1+fo.sigM*e),idx=i*M+m;
+        Ff[idx]=F;T[idx]+=F;
+        if(el[f]){S[idx]+=F*ksp[f];H[idx]+=F*hf[f]}
+      }
+    }
+  }
+  return {fam,S,H,T,tm,n,M,nF,gf};
+}
+// Ordine di priorità con cui le famiglie occupano il privato: prima le vincolate «Solo privato»,
+// poi le libere per risparmio per unità di capacità occupata (alternativa: pubblico o penale).
+function privOrder(p,kind){
+  const out=[];
+  p.fam.forEach((f,i)=>{
+    if(f.loc===2)return;
+    const ksp=f.ksp,pv=p.cStore*ksp+p.cMov*f.hf;
+    const alt=kind==='hyb'&&f.loc===0?(p.tStoreP*ksp+p.tMovP*f.hf+p.tTrans):p.penalty;
+    const sav=alt-pv,u=Math.max(ksp/p.util,f.hf/p.hpp);
+    if(kind==='hyb'&&f.loc===0&&sav<=0)return;
+    out.push({i,pri:f.loc===1?1:0,r:sav/u});
+  });
+  out.sort((x,y)=>y.pri-x.pri||y.r-x.r);
+  return out.map(o=>o.i);
+}
+function actWeeks(p,kind,C){return kind==='priv'?p.actPriv:kind==='pub'?p.actPub:kind==='tpl'?p.actCon:(C>=1?p.actPriv:p.actPub)}
+// kind: 'tpl' (contratto) | 'pub' | 'priv' | 'hyb'. Costo annuo medio per scenario + KPI.
+function evalCost(p,D,kind,C,detail){
+  const {n,M,nF}=D,Y=p.years,ksp=p.fam.map(f=>f.ksp),hf=p.fam.map(f=>f.hf),loc=p.fam.map(f=>f.loc);
+  const costs=new Float64Array(n),comp={fixed:0,tax:0,capex:0,varP:0,var3:0,pen:0,one:0};
+  const sPriv=new Float64Array(nF),sVol=new Float64Array(nF),s3=new Float64Array(nF),sUns=new Float64Array(nF);
+  const K={aPS:0,aES:0,aPF:0,aEF:0,aUF:0,aT:0,nFull:0};
+  let sum=0,order=[];
+  // indici mensili (indicizzazione, rinnovo): contratto, pubblico, privato
+  const cm=new Float64Array(M),pm=new Float64Array(M),vm=new Float64Array(M),ren=12*Math.max(1,p.conDur);
+  let cmA=0,vmA=0;
+  for(let m=0;m<M;m++){const y=m/12;cm[m]=Math.pow(1+p.idxCon,y)*Math.pow(1+p.renCon,Math.floor(m/ren));pm[m]=Math.pow(1+p.idxPub,y);vm[m]=Math.pow(1+p.idxPriv,y);cmA+=cm[m];vmA+=vm[m]}
+  cmA/=M;vmA/=M;
+  const T0=p.tTier,Td=p.tDisc,tier=x=>(T0>0&&x>T0)?T0+(x-T0)*(1-Td):x;
+  const exitC=Math.max(0,p.conDur-Y)*(p.tFee+p.tMin*p.tStore*12)*p.exitPct/Y;
+  if(kind==='tpl'||kind==='pub'){
+    const con=kind==='tpl',tS=con?p.tStore:p.tStoreP,tM=con?p.tMov:p.tMovP,tMin=con?p.tMin:0,fee=con?p.tFee*cmA:0,setup=(con?p.setup3:p.setupP)+(con?exitC*Y:0),mm=con?cm:pm;
+    for(let i=0;i<n;i++){
+      let c3=0,pen=0,uns=0;
+      for(let m=0;m<M;m++){
+        const idx=i*M+m;let st=0,mv=0,tr=0;
+        for(let f=0;f<nF;f++){
+          const F=D.fam[f][idx];sVol[f]+=F;K.aT+=F;
+          if(loc[f]===1){pen+=F*p.penalty;sUns[f]+=F;uns+=F}
+          else{st+=F*ksp[f];mv+=F*hf[f];tr+=F;s3[f]+=F}
+        }
+        K.aES+=st;K.aEF+=tr;
+        c3+=((con?tier(Math.max(st,tMin)):Math.max(st,tMin))*tS+mv*tM+tr*p.tTrans)*mm[m];
+      }
+      K.aUF+=uns;if(uns<=0)K.nFull++;
+      const var3=c3*D.tm[i]/Y,pe=pen/Y,one=setup/Y;
+      costs[i]=var3+pe+fee+one;
+      comp.var3+=var3;comp.pen+=pe;comp.fixed+=fee;comp.one+=one;sum+=costs[i];
+    }
+  }else{
+    const hyb=kind==='hyb';
+    order=privOrder(p,kind);
+    const inOrd=new Uint8Array(nF);order.forEach(f=>inOrd[f]=1);
+    const rest=[];for(let f=0;f<nF;f++)if(!inOrd[f])rest.push(f);
+    const Smax=C*p.util,Hmax=C*p.hpp,cS=p.cStore,cM=p.cMov,tSP=p.tStoreP,tMP=p.tMovP,tS=p.tStore,tM=p.tMov,tT=p.tTrans,pnl=p.penalty,tFee=p.tFee,setup3=p.setup3,setupP=p.setupP;
+    const fixed=C>0?(p.fixBase+p.cPos*C)*vmA:0,tax=C>0?p.taxPos*C*vmA:0,capex=C>0?capexAnn(p,C):0,oneP=C>0?p.setupPriv/Y:0;
+    const nO=order.length,nR=rest.length,FA=D.fam,tmA=D.tm;
+    const oF=order.map(f=>FA[f]),oK=Float64Array.from(order,f=>ksp[f]),oH=Float64Array.from(order,f=>hf[f]),oLoc=Uint8Array.from(order,f=>loc[f]===0?1:0);
+    const rF=rest.map(f=>FA[f]),rK=Float64Array.from(rest,f=>ksp[f]),rH=Float64Array.from(rest,f=>hf[f]),rC=Uint8Array.from(rest,f=>loc[f]!==1?1:0),rCon=Uint8Array.from(rest,f=>loc[f]===2?1:0);
+    for(let i=0;i<n;i++){
+      let pv=0,v3=0,v3c=0,pen=0,over=false,struct=false,uns=0;
+      const base=i*M;
+      for(let m=0;m<M;m++){
+        const idx=base+m;let rs=Smax,rh=Hmax,stc=0,mvc=0,trc=0;const pmm=pm[m],vmm=vm[m];
+        for(let q=0;q<nO;q++){
+          const F=oF[q][idx];
+          if(F<=0)continue;
+          K.aT+=F;
+          const s=F*oK[q],h=F*oH[q];let x=1;
+          if(s>rs)x=rs/s;
+          if(h*x>rh)x=rh/h;
+          if(x<0)x=0;
+          rs-=s*x;rh-=h*x;pv+=x*(s*cS+h*cM)*vmm;K.aPS+=s*x;K.aPF+=F*x;
+          if(x<1){
+            const r=1-x;
+            if(hyb&&oLoc[q]===1){v3+=r*(s*tSP+h*tMP+F*tT)*pmm;over=true;K.aES+=r*s;K.aEF+=r*F}
+            else{pen+=r*F*pnl;uns+=r*F}
+          }
+        }
+        for(let q=0;q<nR;q++){
+          const F=rF[q][idx];K.aT+=F;
+          if(hyb&&rC[q]===1){
+            if(rCon[q]===1){stc+=F*rK[q];mvc+=F*rH[q];trc+=F;struct=true}
+            else{v3+=(F*rK[q]*tSP+F*rH[q]*tMP+F*tT)*pmm;over=true}
+            K.aES+=F*rK[q];K.aEF+=F;
+          }else{pen+=F*pnl;uns+=F}
+        }
+        if(stc>0||trc>0)v3c+=(tier(stc)*tS+mvc*tM+trc*tT)*cm[m];
+      }
+      K.aUF+=uns;if(uns<=0)K.nFull++;
+      const varP=pv/Y,var3=(v3+v3c)*tmA[i]/Y,pe=pen/Y,fee=struct?tFee*cmA:0,one=oneP+(over?setupP/Y:0)+(struct?setup3/Y+exitC:0);
+      costs[i]=fixed+tax+capex+varP+var3+pe+fee+one;
+      comp.fixed+=fixed+fee;comp.tax+=tax;comp.capex+=capex;comp.varP+=varP;comp.var3+=var3;comp.pen+=pe;comp.one+=one;sum+=costs[i];
+    }
+  }
+  for(const k in comp)comp[k]/=n;
+  if((kind==='priv'||kind==='hyb')&&detail){const a=famAccount(p,D,kind,C);sPriv.set(a.sPriv);sVol.set(a.sVol);s3.set(a.s3);sUns.set(a.sUns)}
+  const nY=n*Y,fo=Array.from(sVol,(_,f)=>({vol:sVol[f]/nY,priv:sPriv[f]/nY,three:s3[f]/nY,uns:sUns[f]/nY}));
+  let vol=0,volPriv=0,vol3=0,volUns=0,volElig=0;
+  fo.forEach((x,f)=>{vol+=x.vol;volPriv+=x.priv;vol3+=x.three;volUns+=x.uns;if(loc[f]!==2)volElig+=x.vol});
+  const hasP=(kind==='priv'||kind==='hyb')&&C>=1,fl=K.aPF+K.aEF;
+  const kpi={
+    util:hasP?K.aPS/(n*M)/C:null,
+    service:K.aT>0?1-K.aUF/K.aT:1,
+    pFull:K.nFull/n,
+    lead:fl>0?(K.aPF*p.leadPriv+K.aEF*p.leadExt)/fl:0,
+    act:actWeeks(p,kind,C),
+    co2:(K.aPS*p.co2Sto+K.aES*p.co2StoE+fl*p.co2Mov+K.aEF*p.co2Tr)/(n*Y)/1000
+  };
+  return {costs,comp,kpi,mean:sum/n,vol,volPriv,vol3,volUns,volElig,fam:fo,order,share3:vol>0?vol3/vol:0,shareUns:vol>0?volUns/vol:0};
+}
+// Ripartizione dei volumi per famiglia (privato / esterno / non servito): passata dedicata, usata solo per i risultati.
+function famAccount(p,D,kind,C){
+  const {n,M,nF}=D,ksp=p.fam.map(f=>f.ksp),hf=p.fam.map(f=>f.hf),loc=p.fam.map(f=>f.loc);
+  const sPriv=new Float64Array(nF),sVol=new Float64Array(nF),s3=new Float64Array(nF),sUns=new Float64Array(nF);
+  const hyb=kind==='hyb',order=privOrder(p,kind),inOrd=new Uint8Array(nF);order.forEach(f=>inOrd[f]=1);
+  const rest=[];for(let f=0;f<nF;f++)if(!inOrd[f])rest.push(f);
+  const Smax=C*p.util,Hmax=C*p.hpp;
+  for(let i=0;i<n;i++)for(let m=0;m<M;m++){
+    const idx=i*M+m;let rs=Smax,rh=Hmax;
+    for(const f of order){
+      const F=D.fam[f][idx];sVol[f]+=F;if(F<=0)continue;
+      const s=F*ksp[f],h=F*hf[f];let x=1;if(s>rs)x=rs/s;if(h*x>rh)x=rh/h;if(x<0)x=0;
+      rs-=s*x;rh-=h*x;sPriv[f]+=F*x;
+      if(x<1){if(hyb&&loc[f]===0)s3[f]+=F*(1-x);else sUns[f]+=F*(1-x)}
+    }
+    for(const f of rest){const F=D.fam[f][idx];sVol[f]+=F;if(hyb&&loc[f]!==1)s3[f]+=F;else sUns[f]+=F}
+  }
+  return {sPriv,sVol,s3,sUns};
+}
+function critOf(costs,mode){
+  const n=costs.length;
+  if(mode==='mean'){let s=0;for(let i=0;i<n;i++)s+=costs[i];return s/n}
+  const a=Float64Array.from(costs).sort();return quant(a,{p75:.75,p90:.9,p95:.95}[mode]);
+}
+function stats(costs){
+  const a=Float64Array.from(costs).sort(),n=a.length;let s=0;for(const c of costs)s+=c;
+  return {mean:s/n,p5:quant(a,.05),p10:quant(a,.1),p50:quant(a,.5),p75:quant(a,.75),p90:quant(a,.9),p95:quant(a,.95),sorted:a};
+}
+function peakArrays(D){
+  const pS=new Float64Array(D.n),pH=new Float64Array(D.n);
+  for(let i=0;i<D.n;i++){let a=0,b=0;for(let m=0;m<D.M;m++){const s=D.S[i*D.M+m],h=D.H[i*D.M+m];if(s>a)a=s;if(h>b)b=h}pS[i]=a;pH[i]=b}
+  return {pS,pH};
+}
+function optimize(p,D,kind,opt){
+  const {pS,pH}=peakArrays(D),q99S=quant(sortedCopy(pS),.99),q99H=quant(sortedCopy(pH),.99);
+  const Cpk=Math.max(q99S/p.util,q99H/p.hpp);
+  const Cmax=Math.max(Cpk*1.1,p.cap*1.15,10),K=opt.K,curve=[];
+  let bestC=0,bestV=Infinity,bestU=0;
+  for(let j=0;j<=K;j++){
+    const C=Cmax*j/K,ev=evalCost(p,D,kind,C),v=critOf(ev.costs,p.crit);
+    curve.push({C,v,mean:ev.mean});if(v<bestV){bestV=v;bestC=C;bestU=ev.shareUns}
+  }
+  if(opt.refine){
+    const h=Cmax/K,c0=bestC;
+    const R8=opt.R||8;for(let j=-R8;j<=R8;j++){const C=c0+h*j/R8;if(C<0||C>Cmax)continue;
+      const e2=evalCost(p,D,kind,C),v=critOf(e2.costs,p.crit);if(v<bestV){bestV=v;bestC=C;bestU=e2.shareUns}}
+  }
+  return {C:bestC,crit:bestV,uns:bestU,ev:opt.light?null:evalCost(p,D,kind,bestC,true),curve,Cmax};
+}
+const UNS_MAX=.10;
+function rankKeys(A){return KEYS.slice().sort((a,b)=>((A[b].ok?1:0)-(A[a].ok?1:0))||(A[a].crit-A[b].crit))}
+function analyze(p,D,opt){
+  const tev=evalCost(p,D,'tpl',0),pev=evalCost(p,D,'pub',0);
+  const R={tpl:{C:0,crit:critOf(tev.costs,p.crit),ev:tev},pub:{C:0,crit:critOf(pev.costs,p.crit),ev:pev},priv:optimize(p,D,'priv',opt),hyb:optimize(p,D,'hyb',opt)};
+  // A strategy that leaves more than UNS_MAX of the volume unserved is not a credible solution: its low cost only reflects a notional penalty.
+  KEYS.forEach(k=>R[k].ok=(R[k].ev?R[k].ev.shareUns:R[k].uns)<=UNS_MAX);
+  const pool=KEYS.filter(k=>R[k].ok);
+  R.best=(pool.length?pool:KEYS).reduce((a,b)=>R[b].crit<R[a].crit?b:a);
+  return R;
+}
+
+/* ============================ GRAFICI SVG ============================ */
+function niceTicks(lo,hi,n){
+  const span=hi-lo;if(span<=0)return[lo];
+  const raw=span/n,mag=Math.pow(10,Math.floor(Math.log10(raw))),r=raw/mag;
+  const step=(r<1.5?1:r<3?2:r<7?5:10)*mag,t=[];
+  for(let v=Math.ceil(lo/step-1e-9)*step;v<=hi+step*1e-9;v+=step)t.push(+v.toPrecision(12));
+  return t;
+}
+let CID=0;
+function lineChart(host,o){
+  const W=Math.max(300,host.clientWidth||600),H=o.h||270,m={l:o.ml||58,r:16,t:16,b:40};
+  const iw=W-m.l-m.r,ih=H-m.t-m.b,id='c'+(++CID);
+  let xs=[],ys=[];
+  o.series.forEach(s=>s.pts.forEach(q=>{xs.push(q[0]);ys.push(q[1]);if(s.band)ys.push(q[2])}));
+  let x0=o.xdom?o.xdom[0]:Math.min(...xs),x1=o.xdom?o.xdom[1]:Math.max(...xs);
+  let y0=o.ydom?o.ydom[0]:0,y1=o.ydom?o.ydom[1]:Math.max(...ys)*1.08;
+  if(x1<=x0)x1=x0+1;if(y1<=y0)y1=y0+1;
+  const X=v=>m.l+(v-x0)/(x1-x0)*iw,Y=v=>m.t+ih-(v-y0)/(y1-y0)*ih;
+  const fx=o.fx||(v=>f0.format(v)),fy=o.fy||eurK;
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="${o.title||''}"><defs><clipPath id="${id}"><rect x="${m.l}" y="${m.t}" width="${iw}" height="${ih}"/></clipPath></defs>`;
+  (o.zones||[]).forEach(z=>{
+    const a=Math.max(x0,z.x0),b=Math.min(x1,z.x1);if(b<=a)return;
+    s+=`<rect x="${X(a)}" y="${m.t}" width="${X(b)-X(a)}" height="${ih}" fill="${z.color}" opacity=".10"/>`;
+    if(X(b)-X(a)>60)s+=`<text x="${(X(a)+X(b))/2}" y="${m.t+12}" text-anchor="middle" style="fill:${z.color};font-weight:600">${z.label}</text>`;
+  });
+  niceTicks(y0,y1,5).forEach(t=>{s+=`<line class="grid" x1="${m.l}" x2="${m.l+iw}" y1="${Y(t)}" y2="${Y(t)}"/><text x="${m.l-6}" y="${Y(t)+4}" text-anchor="end">${fy(t)}</text>`});
+  niceTicks(x0,x1,o.xt||6).forEach(t=>{s+=`<line class="grid" x1="${X(t)}" x2="${X(t)}" y1="${m.t}" y2="${m.t+ih}"/><text x="${X(t)}" y="${m.t+ih+15}" text-anchor="middle">${fx(t)}</text>`});
+  s+=`<line class="axis" x1="${m.l}" x2="${m.l+iw}" y1="${m.t+ih}" y2="${m.t+ih}"/>`;
+  if(o.xl)s+=`<text x="${m.l+iw/2}" y="${H-6}" text-anchor="middle">${o.xl}</text>`;
+  s+=`<g clip-path="url(#${id})">`;
+  o.series.forEach(se=>{
+    if(se.band){
+      let d='M'+se.pts.map(q=>`${X(q[0])},${Y(q[2])}`).join('L')+'L'+[...se.pts].reverse().map(q=>`${X(q[0])},${Y(q[1])}`).join('L')+'Z';
+      s+=`<path d="${d}" fill="${se.color}" opacity=".18"/>`;
+    }else{
+      s+=`<path d="M${se.pts.map(q=>`${X(q[0])},${Y(q[1])}`).join('L')}" fill="none" stroke="${se.color}" stroke-width="${se.w||2.2}" ${se.dash?`stroke-dasharray="${se.dash}"`:''} stroke-linejoin="round"/>`;
+    }
+  });
+  s+='</g>';
+  (o.markers||[]).forEach((mk,i)=>{
+    if(mk.x<x0||mk.x>x1)return;
+    s+=`<line x1="${X(mk.x)}" x2="${X(mk.x)}" y1="${m.t}" y2="${m.t+ih}" stroke="${mk.color||'var(--muted)'}" stroke-dasharray="4 3"/>
+        <text x="${X(mk.x)+4}" y="${m.t+12+(mk.row||0)*13}" style="fill:${mk.color||'var(--muted)'}">${mk.label}</text>`;
+  });
+  (o.dots||[]).forEach(d=>{s+=`<circle cx="${X(d.x)}" cy="${Y(d.y)}" r="5" fill="${d.color}" stroke="var(--panel)" stroke-width="2"/>`});
+  s+=`<line id="${id}cur" y1="${m.t}" y2="${m.t+ih}" stroke="var(--muted)" opacity="0"/>
+      <rect id="${id}hit" x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent"/></svg>`;
+  const lg=(o.legend||o.series.filter(q=>q.name).map(q=>({name:q.name,color:q.color,dash:q.dash,band:q.band})))
+    .map(q=>q.sw?`<span><b style="background:${q.color};opacity:.35"></b>${q.name}</span>`:q.band?`<span><b style="background:${q.color};opacity:.35"></b>${q.name}</span>`:`<span><i style="border-color:${q.color};${q.dash?'border-top-style:dashed':''}"></i>${q.name}</span>`).join('');
+  host.innerHTML=`<div class="lg">${lg}</div><div class="cw">${s}<div class="tt" hidden></div></div>`;
+  const svg=host.querySelector('svg'),tt=host.querySelector('.tt'),cur=host.querySelector('#'+id+'cur');
+  host.querySelector('#'+id+'hit').addEventListener('pointermove',e=>{
+    const r=svg.getBoundingClientRect(),px=(e.clientX-r.left)*W/r.width,xv=x0+(px-m.l)/iw*(x1-x0);
+    let html=`<div class="muted">${o.xl?o.xl+': ':''}<b>${fx(xv)}</b></div>`;
+    o.series.forEach(se=>{
+      if(!se.name)return;
+      let bi=0,bd=Infinity;
+      for(let i=0;i<se.pts.length;i++){const d=Math.abs(se.pts[i][0]-xv);if(d<bd){bd=d;bi=i}}
+      const q=se.pts[bi];
+      html+=`<div><span style="color:${se.color}">●</span> ${se.name}: <b>${se.band?fy(q[1])+' – '+fy(q[2]):fy(q[1])}</b></div>`;
+    });
+    tt.innerHTML=html;tt.hidden=false;
+    const tw=tt.offsetWidth,left=(px*r.width/W)+14;
+    tt.style.left=(left+tw>r.width?left-tw-28:left)+'px';tt.style.top=(e.clientY-r.top-10)+'px';
+    cur.setAttribute('x1',px);cur.setAttribute('x2',px);cur.setAttribute('opacity','.6');
+  });
+  host.querySelector('#'+id+'hit').addEventListener('pointerleave',()=>{tt.hidden=true;cur.setAttribute('opacity','0')});
+}
+let DRAW=[];
+function reg(id,fn){DRAW.push([id,fn])}
+function redraw(){DRAW.forEach(([id,fn])=>{const h=document.getElementById(id);if(h&&h.offsetParent!==null)fn(h)})}
+
+
+/* ============================ RISULTATI: DOMANDA → STRATEGIA ============================ */
+function famAllocTable(p,A){
+  const hy=A.hyb.ev,pr=A.priv.ev,ord=hy.order;
+  const rows=p.fam.map((f,i)=>{
+    const h=hy.fam[i],q=pr.fam[i],pos=ord.indexOf(i);
+    const inP=h.vol>0?h.priv/h.vol:0,in3=h.vol>0?h.three/h.vol:0,unsH=h.vol>0?h.uns/h.vol:0,srv=q.vol>0?q.priv/q.vol:0;
+    return `<tr><td>${esc(f.name)}</td><td>${f0.format(Math.round(h.vol/12))}</td><td>${f0.format(Math.round(f.flow*f.ksp))}</td><td>${LOC_NAME[f.loc]}</td><td>${pos>=0?pos+1:'—'}</td>
+      <td>${A.hyb.C<1?'—':pct(inP)}</td><td>${pct(in3)}${unsH>.0005?` <span class="flag">(+${pct(unsH)} unserved)</span>`:''}</td><td>${pct(srv)}</td></tr>`;
+  }).join('');
+  return `<table><thead><tr><th>Family</th><th>Average volume (pallets/month)</th><th>Current inventory (positions)</th><th>Location</th><th>Priority in private</th><th>Hybrid: in private</th><th>Hybrid: external</th><th>Private: served</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+/* ---- KPI ---- */
+function kpiCard(p,A,fill){fill=fill==null?1:fill;
+  const u=A.hyb.ev.kpi.util;
+  let uTxt='';
+  if(u!=null)uTxt=u<.65?` Optimal hybrid: ${pct(u)}, peaks go to public.`:u>.85?` Optimal hybrid: ${pct(u)}, congestion risk.`:` Optimal hybrid: ${pct(u)}.`;
+  const na='—';
+  const rows=[
+   ['Average private utilization',k=>k.util==null?na:pct(k.util),'Average share of positions occupied. Industry norm 75–80%: below it you pay for empty space, above it there is congestion risk.'+uTxt],
+   ['Service level (stockouts included)',k=>pct(k.service*fill),'Share of pallets handled. Below 100%: demand exceeds capacity or stockouts occur.'],
+   ['Probability of serving 100%',k=>pct(k.pFull),'Scenarios out of 100 with no unserved pallets due to capacity.'],
+   ['Average order fulfillment time',k=>f1.format(k.lead)+' h','Hours from order to dispatch, weighted between private (fast) and external (slower).'],
+   ['Activation time',k=>f0.format(k.act)+(k.act===1?' wk':' wks'),'Weeks to make the solution operational: matters if demand grows quickly.'],
+   ['Annual CO₂',k=>f1.format(k.co2)+' t','Estimated emissions from storage, handling and transfers, using the set factors; for comparison only.'],
+  ];
+  return `<div class="card"><h2>Comparison KPIs</h2><table class="diag"><thead><tr><th>Indicator</th>${KEYS.map(k=>`<th style="color:${COLOR[k]}">${NAMES[k]}</th>`).join('')}<th>What it means</th></tr></thead><tbody>
+    ${rows.map(r=>`<tr><td>${r[0]}</td>${KEYS.map(k=>`<td style="text-align:right">${r[1](A[k].ev.kpi)}</td>`).join('')}<td>${r[2]}</td></tr>`).join('')}</tbody></table>
+    <div class="note" style="margin-top:6px">Private and hybrid KPIs at optimal size; safety stock ${p.ssOn?'included (level '+pct(p.slevel)+')':'excluded'}.</div></div>`;
+}
+/* ---- rotture di stock simulate ---- */
+// Durante il lead time la domanda reale si discosta dal piano: rottura = scarto oltre la scorta di sicurezza.
+function ssCurve(p,D){
+  const lv=[null,.8,.85,.9,.93,.95,.97,.98,.99,.995],n=D.n,M=D.M,nF=D.nF,af=annuityFactor(p.wacc,p.life);
+  const cur=p.ssOn?p.slevel:null;
+  const rows=lv.map(l=>({l,z:l==null?0:normInv(l),short:0,cnt:0,pos:0,cur:false})).concat([{l:cur,z:cur==null?0:normInv(cur),short:0,cnt:0,pos:0,cur:true}]);
+  let tot=0;
+  for(let f=0;f<nF;f++){
+    const fo=p.fam[f],g=D.gf[f],ltm=Math.max(.1,fo.lt)/30,k=Math.sqrt(ltm),Fa=D.fam[f];
+    for(let i=0;i<n;i++)for(let m=0;m<M;m++){
+      const F=Fa[i*M+m],gm=g[m],dev=(F-gm)*ltm;tot+=F;
+      for(let r=0;r<rows.length;r++){const o=rows[r],sh=dev-o.z*fo.sigM*k*gm;if(sh>0){o.short+=sh;o.cnt++}}
+    }
+    let a=0;for(let m=0;m<M;m++)a+=g[m];a/=M;
+    rows.forEach(o=>o.pos+=o.z*fo.sigM*k*a*fo.sp);
+  }
+  const unit=(p.cPos+p.taxPos+capexAnnRaw(p,p.capexPos)+p.cStore*12)+p.stockVal*p.hold;
+  rows.forEach(o=>{o.fill=1-o.short/tot;o.pNo=1-o.cnt/(n*M*nF);o.cost=o.pos*unit;o.sp=o.short/(n*p.years);o.soc=o.sp*p.soCost;o.tot=o.cost+o.soc});
+  return rows;
+}
+function ssCard(p,rows){
+  const cur=rows[rows.length-1],none=rows[0];
+  const opt=rows.slice(0,-1).reduce((a,b)=>b.tot<a.tot?b:a);
+  const body=rows.slice(0,-1).map(o=>`<tr ${cur.l===o.l||o===opt?'style="font-weight:700"':''}><td>${o.l==null?'No safety stock':pct(o.l)}${cur.l===o.l?' ← set':''}${o===opt?' ★ minimum':''}</td><td>${f0.format(Math.round(o.pos))}</td><td>${f0.format(Math.round(o.cost))}</td><td>${pct(o.pNo)}</td><td>${pct(o.fill)}</td><td>${f0.format(Math.round(o.sp))}</td><td>${f0.format(Math.round(o.soc))}</td><td>${f0.format(Math.round(o.tot))}</td></tr>`).join('');
+  const gap=cur.tot-opt.tot;
+  return `<div class="card"><h2>Safety stock and simulated stockouts</h2>
+    <div class="note">For each scenario, month and product family, actual demand is compared with the plan during the lead time: if the deviation exceeds the safety stock, a stockout occurs. “Months without stockout” is the realized frequency, to be compared with the target service level.</div>
+    <div class="grid2" style="margin-top:8px"><div id="chSS"></div>
+    <div><table><thead><tr><th>Target level</th><th>Safety stock positions</th><th>Safety stock cost (€/year)</th><th>Months without stockout</th><th>Volume served</th><th>Pallets short/year</th><th>Stockout cost (€/year)</th><th>Total (€/year)</th></tr></thead><tbody>${body}</tbody></table></div></div>
+    <div class="note" style="margin-top:6px"><b>Reading</b>: ${cur.l==null?`without safety stock there are no stockouts in ${pct(cur.pNo)} of months and the volume served is ${pct(cur.fill)}.`:`at the set level (${pct(cur.l)}) the safety stock occupies about ${f0.format(Math.round(cur.pos))} positions (${eur(cur.cost)}/year) and avoids stockouts in <b>${pct(cur.pNo)}</b> of months (${pct(cur.fill)} of volume served).`} ${cur.l!=null&&cur.pNo<cur.l-.03?`The result is below target because the safety stock is sized on monthly variability and does not cover the annual forecast error: a higher real service level requires higher variability or a higher target level. `:''}The safety stock cost is the marginal cost of the positions (private warehouse plus capital tied up in goods); the stockout cost is “pallets short × ${eur(p.soCost)}”.</div>
+    <div class="note" style="margin-top:6px"><b>Optimal service level</b>: the total cost (safety stock + stockouts) is lowest with ${opt.l==null?'<b>no safety stock</b>':'level <b>'+pct(opt.l)+'</b>'} (${eur(opt.tot)}/year). With the current setting (${cur.l==null?'no safety stock':pct(cur.l)}) the total is ${eur(cur.tot)}${gap>500?`, <span class="flag">${eur(gap)}/year more</span>: it is better to ${opt.l==null?'remove the safety stock':(opt.l>(cur.l||0)?'raise':'lower')+' the level'}`:': the current setting is already close to the optimum'}.</div></div>`;
+}
+/* ---- punti di pareggio ---- */
+function bestFor(p,dr,mut,scale){
+  const q=cloneP(p);if(mut)mut(q);recalcKsp(q);q.flowTot=q.fam.reduce((s,f)=>s+f.flow,0);
+  return analyze(q,buildDemand(q,dr,Math.min(p.N,300),scale||1),{K:12,refine:false,light:true}).best;
+}
+function breakEvens(p,dr,vs,mainBest){
+  const out={vol:[],par:[],b0:null};
+  for(let i=0;i<vs.length-1;i++){
+    if(vs[i].best===vs[i+1].best)continue;
+    const a=vs[i].best;let lo=.3+i*(1.9/11),hi=.3+(i+1)*(1.9/11);
+    for(let k=0;k<6;k++){const mid=(lo+hi)/2;if(bestFor(p,dr,null,mid)===a)lo=mid;else hi=mid}
+    out.vol.push({x:p.flowTot*(lo+hi)/2,from:a,to:vs[i+1].best});
+  }
+  const b0=out.b0=bestFor(p,dr,null,1);out.tie=b0!==mainBest;out.main=mainBest;
+  ['Public tariffs','Contract tariffs','Contract fee and minimum','Private investment','Private fixed costs','Unserved pallet cost'].forEach(lb=>{
+    const fn=SENS.find(x=>x[0]===lb)[1];
+    const dir=fs=>{let prev=1;for(const f of fs){const nb=bestFor(p,dr,q=>fn(q,f),1);
+      if(nb!==b0){let lo=prev,hi=f;for(let k=0;k<5;k++){const mid=(lo+hi)/2;if(bestFor(p,dr,q=>fn(q,mid),1)===b0)lo=mid;else hi=mid}return {f:(lo+hi)/2,to:nb}}prev=f}return null};
+    out.par.push({label:lb,down:dir([.8,.5,.25]),up:dir([1.25,1.6,2.2,3])});
+  });
+  return out;
+}
+function renderTab1(p,D,A,volSweep,be){
+  const {pS}=peakArrays(D),q95=quant(sortedCopy(pS),.95),crit=CRIT_LABEL[p.crit];
+  const order=rankKeys(A);
+  const best=order[0],second=order[1],margin=(A[second].crit-A[best].crit)/A[second].crit;
+  const wins={};KEYS.forEach(k=>wins[k]=0);
+  for(let i=0;i<D.n;i++){let bk=best,bv=Infinity;KEYS.forEach(k=>{if(!A[k].ok&&A[best].ok)return;const c=A[k].ev.costs[i];if(c<bv){bv=c;bk=k}});wins[bk]++}
+  const curHyb=evalCost(p,D,'hyb',p.cap),curPriv=evalCost(p,D,'priv',p.cap);
+  const curHybS=critOf(curHyb.costs,p.crit),curPrivS=critOf(curPriv.costs,p.crit);
+  const hybC=A.hyb.C,noOwn=best==='hyb'&&hybC<1;
+  const hy=A.hyb.ev;
+  const alloc=p.fam.map((f,i)=>({n:f.name,sh:hy.fam[i].vol>0?hy.fam[i].priv/hy.fam[i].vol:0}));
+  let reco;
+  if(noOwn)reco=`<b>No own warehouse</b>: it is better to rely on a pay-per-use public warehouse.`;
+  else if(best==='hyb')reco=`Hybrid solution: private warehouse of about <b>${f0.format(Math.round(hybC/10)*10)} positions</b> (covers ${pct(1-hy.share3-hy.shareUns)} of volume) and the rest in public.`;
+  else if(best==='priv')reco=`Private warehouse of about <b>${f0.format(Math.round(A.priv.C/10)*10)} positions</b>, with no use of external capacity.`;
+  else if(best==='pub')reco=`<b>Public warehouse only</b>, pay per use: with these costs and this demand, committing to a private warehouse or a contract does not pay off.`;
+  else reco=`<b>Contract warehouse only</b>: the lower rates offset the fee and minimum commitment.`;
+  const bullets=[];
+  bullets.push(`Cost (${crit}): <b>${eur(A[best].crit)}/year</b>, ${pct(margin)} less than ${NAMES[second]}${margin<.03?` — <span class="flag">difference below 3%</span>: effectively equivalent solutions; flexibility, contractual risk and activation time decide`:''}.`);
+  {
+    const dm=A[second].ev.mean-A[best].ev.mean,dp=A[second].ev.comp.pen-A[best].ev.comp.pen;
+    if(dm>0&&dp>0&&dm/dp<.25)bullets.push(`<span class="flag">Advantage sensitive to the penalty</span>: ${NAMES[best]} beats ${NAMES[second]} by only ${eur(dm)}/year, while ${NAMES[second]} includes ${eur(dp)} of penalties for unserved pallets (notional cost: ${eur(p.penalty)}/pallet, parameter “Cost of an unserved pallet”). A penalty ${pct(dm/dp)} lower is enough to erase the advantage: check that value before deciding.`);
+  }
+  bullets.push(`Probability of being the cheapest across simulated scenarios: ${KEYS.map(x=>`${NAMES[x]} ${pct(wins[x]/D.n)}`).join(' · ')}.`);
+  if(best==='hyb'&&!noOwn){
+    if(p.fam.length>1)bullets.push(`Allocation to private (hybrid): ${alloc.map(a=>`${esc(a.n)} ${pct(a.sh)}`).join(' · ')}; the rest goes external.`);
+  }
+  if(!noOwn&&A.hyb.C>p.cap*1.05)bullets.push(`The optimal capacity (${f0.format(Math.round(A.hyb.C))}) exceeds the available capacity (${f0.format(p.cap)}): expanding would pay off, taking into account the one-off costs already included.`);
+  else if(!noOwn&&A.hyb.C<p.cap*.95)bullets.push(`The optimal hybrid capacity (${f0.format(Math.round(A.hyb.C))}) is below the available capacity (${f0.format(p.cap)}): part of the space costs more than public warehousing would.`);
+  const infeasPriv=A.priv.ev.shareUns>.02&&p.fam.some(f=>f.loc===2),infeas3=A.tpl.ev.shareUns>.02;
+  if(infeasPriv)bullets.push(`<span class="flag">Pure private not feasible</span>: ${pct(A.priv.ev.shareUns)} of volume is in families restricted to external (penalized at the unserved pallet cost).`);
+  if(infeas3)bullets.push(`<span class="flag">Pure public and contract not feasible</span>: ${pct(A.tpl.ev.shareUns)} of volume is in families restricted to private (penalized at the unserved pallet cost).`);
+  KEYS.forEach(k=>{if(A[k].ok)return;if(k==='priv'&&infeasPriv)return;if((k==='tpl'||k==='pub')&&infeas3)return;
+    bullets.push(`<span class="flag">${NAMES[k]} excluded from the recommendation</span>: it leaves ${pct(A[k].ev.shareUns)} of the volume unserved, so its cost only reflects the notional penalty (${eur(p.penalty)}/pallet). A credible solution serves most of the demand: check “Cost of an unserved pallet” against the public rates.`)});
+  const ssr=ssCurve(p,D),ssc=ssr[ssr.length-1];
+  const bk=A[best].ev.kpi;
+  bullets.push(`Safety stock: at level ${ssc.l==null?'zero':pct(ssc.l)} there are no stockouts in ${pct(ssc.pNo)} of months; the total cost (safety stock + stockouts, ${eur(ssc.soc)}/year of stockouts) is lowest at level ${(()=>{const o=ssr.slice(0,-1).reduce((a,b)=>b.tot<a.tot?b:a);return o.l==null?'“no safety stock”':pct(o.l)})()}.`);
+  const card=key=>{
+    const a=A[key],ev=a.ev,st=stats(ev.costs),isBest=key===best;
+    const size=(key==='tpl'||key==='pub'||(key==='hyb'&&a.C<1))?'—':f0.format(Math.round(a.C/10)*10)+' positions';
+    const rows=[['Private size',size],...(p.crit==='mean'?[]:[['Expected cost',eur(st.mean)]]),['P90',eur(st.p90)],['P5 – P95',eurK(st.p5)+' – '+eurK(st.p95)],
+      ['Cost per pallet','€ '+f2.format(st.mean/ev.vol)],['Share of volume outsourced',key==='priv'?'0%':pct(ev.share3)]];
+    if(ev.shareUns>.0005)rows.push(['Unserved volume',pct(ev.shareUns)]);
+    if(ev.comp.pen>.5)rows.push(['of which penalties (notional cost)',eur(ev.comp.pen)]);
+    rows.push(['Prob. cheapest',pct(wins[key]/D.n)]);
+    return `<div class="strat ${isBest?'best':''}" style="--sc:${COLOR[key]}">${isBest?'<span class="badge">Recommended</span>':''}
+      <h3>${NAMES[key]}</h3><div class="big">${eur(a.crit)}</div><div class="muted" style="margin-bottom:8px">${crit} cost / year</div>
+      <div class="kv">${rows.map(r=>`<span>${r[0]}</span><span>${r[1]}</span>`).join('')}</div></div>`;
+  };
+  const compRow=(label,ev,C)=>{
+    const c=ev.comp;
+    return `<tr><td>${label}</td><td>${C==null?'—':f0.format(Math.round(C))}</td><td>${f0.format(c.fixed)}</td><td>${f0.format(c.tax)}</td><td>${f0.format(c.capex)}</td><td>${f0.format(c.varP)}</td><td>${f0.format(c.var3)}</td><td>${f0.format(c.pen)}</td><td>${f0.format(c.one)}</td><td><b>${f0.format(ev.mean)}</b></td></tr>`;
+  };
+  $('#resOut').innerHTML=`
+  <details class="card doc prose"><summary>How to read this page</summary><ul>
+    <li>At the top, the <b>recommendation</b> and the four solutions compared: cost under the chosen criterion (mean or percentile), with its P5–P95 range.</li>
+    <li>The <b>KPIs</b> show what you get beyond cost: service, utilization, lead times, CO₂.</li>
+    <li>The charts show how the choice changes with private size and volume; <b>Sensitivity</b> (sheet 3) shows how well the choice holds if the parameters are wrong.</li>
+    <li>Small differences (below 3%) are not decisive: flexibility and contractual risk matter.</li></ul></details>
+  <div class="card reco"><div class="t">${reco}</div><ul>${bullets.map(b=>`<li>${b}</li>`).join('')}</ul></div>
+  <h2 class="sec">Solution comparison</h2>
+  <div class="grid4">${KEYS.map(card).join('')}</div>
+  ${kpiCard(p,A,ssc.fill)}
+  <div class="card"><h2>Where each family goes</h2>${famAllocTable(p,A)}
+    <div class="note" style="margin-top:6px">Priority: first the “Private only” families, then the free ones in order of savings versus public (or the penalty) per unit of capacity used. Each month the private warehouse fills families in this order until positions or handling capacity are saturated.</div></div>
+  <h2 class="sec">Cost charts</h2>
+  <div class="grid2">
+    <div class="card"><h2>Cost as a function of private size</h2><div class="note">Criterion: ${crit} cost. The dot is the optimum; the vertical dashed line is the available capacity. Public and Contract are reference lines: the cost of serving <b>all</b> the demand externally, so they do not depend on private size (the Hybrid curve starts from the Public level at 0 positions). How external costs grow with demand is shown in the volume chart below.</div><div id="chA"></div></div>
+    <div class="card"><h2>Annual cost distribution (CDF)</h2><div class="note">Each curve at its optimal size. The steeper the curve, the more predictable the cost.</div><div id="chD"></div></div>
+    <div class="card"><h2>Monthly pallet position requirement</h2><div class="note">P10–P90 band of required inventory (families allowed in private, safety stock included) and usable private positions.</div><div id="chB"></div></div>
+    <div class="card"><h2>Cost and break-even point as volume varies</h2><div class="note">Each point scales all families and re-optimizes the private size. External costs grow with demand (Public almost linearly; Contract with its minimum and volume discount). The background shows the cheapest solution.</div><div id="chC"></div></div>
+  </div>
+  <h2 class="sec">Cost breakdown</h2>
+  <div class="card"><h2>Average annual cost breakdown (€)</h2>
+    <table><thead><tr><th>Solution</th><th>Positions</th><th>Fixed operating</th><th>Property taxes</th><th>Investment depreciation</th><th>Var. private</th><th>Var. external</th><th>Unserved</th><th>One-off</th><th>Total</th></tr></thead><tbody>
+    ${compRow('Hybrid (optimal)',A.hyb.ev,A.hyb.C)}${compRow('Private (optimal)',A.priv.ev,A.priv.C)}${compRow('Public',A.pub.ev,null)}${compRow('Contract',A.tpl.ev,null)}
+    ${compRow('Hybrid at current capacity',curHyb,p.cap)}${compRow('Private at current capacity',curPriv,p.cap)}
+    </tbody></table>
+    <div class="note" style="margin-top:6px">At current capacity (${f0.format(p.cap)} positions), ${crit} cost: hybrid ${eur(curHybS)}, private ${eur(curPrivS)}.</div>
+  </div>
+  <h2 class="sec">In-depth analysis</h2>
+  ${ssCard(p,ssr)}`;
+  const cA=['priv','hyb'].map(key=>({name:NAMES[key],color:COLOR[key],dash:key==='priv'?'6 4':null,pts:A[key].curve.map(c=>[c.C,c.v])}));
+  const top=Math.max(A.tpl.crit,A.pub.crit,A.hyb.crit)*1.6;
+  reg('chA',h=>lineChart(h,{series:[...cA,{name:NAMES.pub+' (all external)',color:COLOR.pub,dash:'2 3',pts:[[0,A.pub.crit],[A.hyb.Cmax,A.pub.crit]]},{name:NAMES.tpl+' (all external)',color:COLOR.tpl,dash:'2 3',pts:[[0,A.tpl.crit],[A.hyb.Cmax,A.tpl.crit]]}],
+    xl:'private pallet positions',ydom:[0,top],title:'Cost vs size',markers:[{x:p.cap,label:'available',row:0}],
+    dots:[{x:A.hyb.C,y:A.hyb.crit,color:COLOR.hyb},{x:A.priv.C,y:A.priv.crit,color:COLOR.priv}]}));
+  const cdf=(key,col,dash)=>{const a=stats(A[key].ev.costs).sorted,pts=[];for(let j=0;j<=60;j++){const i=Math.min(a.length-1,Math.floor(j/60*(a.length-1)));pts.push([a[i],j/60])}return {name:NAMES[key],color:col,dash,pts}};
+  reg('chD',h=>lineChart(h,{series:[cdf('hyb',COLOR.hyb),cdf('priv',COLOR.priv,'6 4'),cdf('pub',COLOR.pub,'2 3'),cdf('tpl',COLOR.tpl,'8 3 2 3')],
+    xl:'annual cost (€)',fx:eurK,fy:v=>f0.format(v*100)+'%',ydom:[0,1],title:'Cost CDF'}));
+  const M=D.M,pts=[],med=[];
+  for(let m=0;m<M;m++){const a=new Float64Array(D.n);for(let i=0;i<D.n;i++)a[i]=D.S[i*M+m];a.sort();pts.push([m+1,quant(a,.1),quant(a,.9)]);med.push([m+1,quant(a,.5)])}
+  const effH=A.hyb.C*p.util,effC=p.cap*p.util;
+  reg('chB',h=>lineChart(h,{series:[{name:'Requirement P10–P90',color:'var(--ink)',band:true,pts},{name:'Median requirement',color:'var(--ink)',pts:med,w:2},
+    {name:'Usable positions, optimal hybrid',color:COLOR.hyb,pts:[[1,effH],[M,effH]]},{name:'Usable positions, available',color:COLOR.priv,dash:'6 4',pts:[[1,effC],[M,effC]]}],
+    xl:'horizon month',fy:v=>f0.format(v),xt:Math.min(12,M),ml:52,title:'Monthly requirement'}));
+  reg('chC',h=>{
+    const sw=volSweep,zones=[];
+    sw.forEach((q,i)=>{const x0=i===0?q.x:(sw[i-1].x+q.x)/2,x1=i===sw.length-1?q.x:(sw[i+1].x+q.x)/2;zones.push({x0,x1,color:COLOR[q.best],label:NAMES[q.best]})});
+    const mz=[];zones.forEach(z=>{const l=mz[mz.length-1];if(l&&l.label===z.label)l.x1=z.x1;else mz.push({...z})});
+    lineChart(h,{series:KEYS.map(key=>({name:NAMES[key],color:COLOR[key],dash:key==='priv'?'6 4':key==='pub'?'2 3':key==='tpl'?'8 3 2 3':null,pts:sw.map(q=>[q.x,q.v[key]])})),
+      zones:mz,xl:'total demand (pallets/month)',markers:[{x:p.flowTot,label:'current'},...be.vol.map((v,i)=>({x:v.x,label:'break-even',row:1+i%2,color:'var(--warn)'}))],title:'Cost vs volume'});
+  });
+  reg('chSS',h=>{const rs=ssr.slice(1,-1);lineChart(h,{h:250,series:[
+    {name:'Total (safety stock + stockouts)',color:'var(--ink)',w:3,pts:rs.map(o=>[o.l*100,o.tot])},
+    {name:'Safety stock cost',color:'var(--c-priv)',pts:rs.map(o=>[o.l*100,o.cost])},
+    {name:'Stockout cost',color:'var(--c-3pl)',pts:rs.map(o=>[o.l*100,o.soc])}],
+    xl:'target service level (%)',xdom:[80,100],xt:5,fx:v=>f0.format(v)+'%',title:'Cost vs service level',dots:[(()=>{const o=rs.reduce((a,b)=>b.tot<a.tot?b:a);return {x:o.l*100,y:o.tot,color:'var(--ink)'}})()]})});
+}
+function volumeSweep(p,dr){
+  const n=Math.min(p.N,300),out=[];
+  for(let i=0;i<12;i++){
+    const s=.3+i*(1.9/11),D=buildDemand(p,dr,n,s),A=analyze(p,D,{K:12,refine:false,light:true});
+    out.push({x:p.flowTot*s,best:A.best,v:{priv:A.priv.crit,hyb:A.hyb.crit,pub:A.pub.crit,tpl:A.tpl.crit}});
+  }
+  return out;
+}
+
+/* ============================ RISULTATI: CAPACITÀ → DOMANDA ============================ */
+function bisectMax(costFn,budget){
+  if(costFn(1e-6)>budget)return null;
+  let lo=0,hi=2,g=0;while(costFn(hi)<=budget&&g++<40)hi*=2;
+  if(g>=40)return Infinity;
+  for(let i=0;i<30;i++){const mid=(lo+hi)/2;if(costFn(mid)<=budget)lo=mid;else hi=mid}
+  return lo;
+}
+// scala di domanda (moltiplicatore su tutte le famiglie) tale che la punta rientri nella capacità con prob. α
+function capBase(p,dr,n){
+  const C=p.cap,Smax=C*p.util,Hmax=C*p.hpp,D1=buildDemand(p,dr,n,1),{pS,pH}=peakArrays(D1);
+  const ratio=new Float64Array(D1.n);for(let i=0;i<D1.n;i++)ratio[i]=Math.max(pS[i]/Smax,pH[i]/Hmax);
+  const rs=sortedCopy(ratio),qa=quant(rs,p.alpha);
+  const qS=quant(sortedCopy(pS),p.alpha)/Smax,qH=quant(sortedCopy(pH),p.alpha)/Hmax;
+  const smax=qa>0?1/qa:Infinity;
+  return {C,Smax,Hmax,D1,ratio:rs,qa,qS,qH,smax,bmax:smax*p.flowTot,storageBound:qS>=qH,pS};
+}
+function detScale(p){
+  const M=p.years*12,Smax=p.cap*p.util,Hmax=p.cap*p.hpp;let mS=0,mH=0;
+  for(let m=0;m<M;m++){let S=0,H=0;p.fam.forEach(f=>{if(f.loc===2)return;const F=f.flow*Math.pow(1+f.growth,m/12)*f.s[m%12];S+=F*f.ksp;H+=F*f.hf});if(S>mS)mS=S;if(H>mH)mH=H}
+  return Math.min(Smax/mS,Hmax/mH);
+}
+function computeMode2(p,dr){
+  const R=capBase(p,dr,p.N),D1=R.D1;
+  R.bdet=detScale(p)*p.flowTot;
+  R.Fs=p.flowTot/R.qS;R.Fh=p.flowTot/R.qH;
+  let mS=0;for(let i=0;i<D1.S.length;i++)mS+=D1.S[i];mS/=D1.S.length;
+  R.occMean=R.smax*mS/R.C;R.occPeak=R.smax*R.qS*R.Smax/R.C;
+  R.P=[];R.Fill=[];
+  if(isFinite(R.smax)){
+    const lo=Math.max(.01,R.smax*.3),hi=R.smax*1.8,n2=Math.min(p.N,600);
+    for(let j=0;j<=40;j++){
+      const x=lo+(hi-lo)*j/40;let cov=0;
+      for(let i=0;i<R.ratio.length;i++)if(R.ratio[i]*x<=1)cov++;
+      const ev=evalCost(p,buildDemand(p,dr,n2,x),'priv',p.cap,true);
+      R.P.push([x*p.flowTot,cov/R.ratio.length]);R.Fill.push([x*p.flowTot,ev.volElig>0?ev.volPriv/ev.volElig:1]);
+    }
+  }
+  const nb=Math.min(p.N,800);
+  const costAt=(kind,x)=>evalCost(p,buildDemand(p,dr,nb,x),kind,(kind==='tpl'||kind==='pub')?0:p.cap).mean;
+  R.budgetRows=null;
+  if(p.budget>0)R.budgetRows=KEYS.map(kind=>({kind,x:bisectMax(v=>costAt(kind,v),p.budget)}));
+  R.tgt=targetAnalysis(p,dr);R.over=overSweep(p,dr,R);R.sat=satAnalysis(p,R);R.lev=leverAnalysis(p,dr,R);
+  return R;
+}
+/* ---- domanda obiettivo → capacità necessaria ---- */
+function targetAnalysis(p,dr){
+  if(!(p.target>0)||p.flowTot<=0)return null;
+  const s=p.target/p.flowTot,D=buildDemand(p,dr,Math.min(p.N,800),s),{pS,pH}=peakArrays(D),n=D.n;
+  const need=new Float64Array(n);for(let i=0;i<n;i++)need[i]=Math.max(pS[i]/p.util,pH[i]/p.hpp);
+  const Creq=quant(sortedCopy(need),p.alpha);
+  const qS=quant(sortedCopy(pS),p.alpha)/p.util,qH=quant(sortedCopy(pH),p.alpha)/p.hpp;
+  const cover=C=>{let c=0;for(let i=0;i<n;i++)if(pS[i]<=C*p.util&&pH[i]<=C*p.hpp)c++;return c/n};
+  const st=ev=>ev.comp.fixed+ev.comp.tax+ev.comp.capex;
+  const opts=[],add=(label,kind,C,ev,hasP)=>{const sx=stats(ev.costs);opts.push({label,kind,C,mean:sx.mean,p90:sx.p90,cover:hasP?cover(C):null,share3:ev.share3,uns:ev.shareUns,service:ev.kpi.service,struct:st(ev)})};
+  const evCap=evalCost(p,D,'priv',p.cap,true);
+  add('Current capacity, unserved peaks (penalties)','priv',p.cap,evCap,true);
+  add('Current capacity + public for peaks','hyb',p.cap,evalCost(p,D,'hyb',p.cap,true),true);
+  let evExp=null;
+  if(Creq>p.cap*1.001){evExp=evalCost(p,D,'priv',Creq,true);add(`Expand private to ${f0.format(Math.round(Creq/10)*10)} positions`,'priv',Creq,evExp,true)}
+  const op=optimize(p,D,'hyb',{K:25,refine:true});
+  add(`Optimized hybrid (${op.C<1?'no private':f0.format(Math.round(op.C/10)*10)+' positions'} + public)`,'hyb',op.C,op.ev,op.C>=1);
+  add('Public only (pay per use)','pub',0,evalCost(p,D,'pub',0,true),false);
+  add('Contract warehouse only','tpl',0,evalCost(p,D,'tpl',0,true),false);
+  const best=opts.reduce((a,b)=>b.mean<a.mean?b:a),sorted=opts.slice().sort((a,b)=>a.mean-b.mean);
+  return {s,Creq,delta:Creq-p.cap,storageBound:qS>=qH,covCap:cover(p.cap),extra:evExp?st(evExp)-st(evCap):0,opts,best,second:sorted[1]};
+}
+function targetCard(p,T){
+  if(!T)return '';
+  const need=T.delta>0,tr=need?`To serve <b>${f0.format(p.target)} pallets/month</b> with probability ${pct(p.alpha)}, about <b>${f0.format(Math.round(T.Creq/10)*10)} positions</b> are needed: <b>${f0.format(Math.round(T.delta/10)*10)} more</b> (+${pct(T.delta/p.cap)}) than the current ${f0.format(p.cap)}.`
+    :`The current capacity (${f0.format(p.cap)} positions) is <b>sufficient</b> to serve ${f0.format(p.target)} pallets/month with probability ${pct(p.alpha)}: about ${f0.format(Math.round(T.Creq/10)*10)} are needed, margin ${pct(1-T.Creq/p.cap)}.`;
+  const bl=[];
+  bl.push(`With the current capacity the peak would fit in the private warehouse in only ${pct(T.covCap)} of scenarios. Bottleneck: ${T.storageBound?'storage (positions)':'handling (pallets per position)'}.`);
+  if(need)bl.push(`Additional annual cost of the expanded facility alone (fixed costs, property taxes, depreciation): <b>${eur(T.extra)}</b>.`);
+  bl.push(`Cheapest alternative for this demand: <b>${esc(T.best.label)}</b>, ${eur(T.best.mean)}/year (${pct((T.second.mean-T.best.mean)/T.second.mean)} less than “${esc(T.second.label)}”).`);
+  const rows=T.opts.map(o=>`<tr ${o===T.best?'style="font-weight:700"':''}><td><span style="color:${COLOR[o.kind]}">●</span> ${esc(o.label)}${o===T.best?' ★':''}</td><td>${o.C<1?'—':f0.format(Math.round(o.C/10)*10)}</td><td>${f0.format(Math.round(o.mean))}</td><td>${f0.format(Math.round(o.p90))}</td><td>${o.cover==null?'—':pct(o.cover)}</td><td>${pct(o.share3)}</td><td>${pct(o.uns)}</td></tr>`).join('');
+  return `<div class="card reco"><div class="t">${tr}</div><ul>${bl.map(b=>`<li>${b}</li>`).join('')}</ul></div>
+  <div class="card"><h2>Alternatives at the target demand (${f0.format(p.target)} pallets/month)</h2><table><thead><tr><th>Solution</th><th>Private positions</th><th>Expected cost (€/year)</th><th>P90</th><th>Peak in private</th><th>External volume</th><th>Unserved</th></tr></thead><tbody>${rows}</tbody></table>
+    <div class="note" style="margin-top:6px">★ = cheapest (expected cost). “Peak in private” = probability that the peak requirement fits within the private positions. Penalties for unserved pallets are a notional cost (parameter “Cost of an unserved pallet”).</div></div>`;
+}
+/* ---- cosa succede oltre il limite ---- */
+function overSweep(p,dr,R){
+  if(!isFinite(R.bmax)||R.bmax<=0)return null;
+  const lo=R.bmax*.6,hi=Math.max(R.bmax*2.2,(p.target||0)*1.15),n=Math.min(p.N,300),pts=[];
+  for(let j=0;j<=10;j++){
+    const x=lo+(hi-lo)*j/10,D=buildDemand(p,dr,n,x/p.flowTot),pv=evalCost(p,D,'priv',p.cap),hy=evalCost(p,D,'hyb',p.cap),op=optimize(p,D,'hyb',{K:14,refine:false});
+    pts.push({x,priv:pv.mean,hyb:hy.mean,opt:op.ev.mean,Copt:op.C,share3:hy.share3,uns:pv.shareUns});
+  }
+  const cross=(f,th)=>{for(let j=0;j<pts.length;j++)if(f(pts[j])>th){if(j===0)return {x:pts[0].x,first:true};const a=f(pts[j-1]),b=f(pts[j]);return {x:pts[j-1].x+(pts[j].x-pts[j-1].x)*(th-a)/(b-a)}}return null};
+  return {pts,xExp:cross(q=>q.Copt,p.cap*1.05),xExt:cross(q=>q.share3,.05),xGap:cross(q=>q.hyb/q.opt-1,.02)};
+}
+function overCard(p,O){
+  if(!O)return '';
+  const L=(c,ok,no)=>c?(c.first?`${ok(`already at the lowest point examined (${f0.format(Math.round(c.x))} pallets/month)`)}`:ok(`from about <b>${f0.format(Math.round(c.x/10)*10)} pallets/month</b>`)):no;
+  return `<div class="card"><h2>What happens beyond the limit</h2>
+    <div class="note">As demand grows beyond sustainable capacity, there are three options: leave peaks unserved (penalties), rely on public while keeping current positions, or re-optimize the private size (including expanding).</div>
+    <ul class="prose" style="margin:8px 0 0 0;padding-left:18px">
+      <li>${L(O.xExt,x=>`Public handles more than 5% of volume ${x}.`,'Within the demand range examined, public does not exceed 5% of volume.')}</li>
+      <li>${L(O.xGap,x=>`Keeping current positions costs more than 2% above the optimized hybrid ${x}.`,'Within the range examined, keeping current positions costs less than 2% more than the optimized hybrid.')}</li>
+      <li>${L(O.xExp,x=>`Expanding pays off (optimal size above 105% of current positions) ${x}.`,'Within the range examined, expanding beyond current positions does not pay off.')}</li></ul>
+    <div class="grid2" style="margin-top:8px"><div id="chO1"></div><div id="chO2"></div></div></div>`;
+}
+/* ---- quando si satura (crescita e stagionalità) ---- */
+function satAnalysis(p,R){
+  const D=R.D1,n=D.n,M=D.M,first=new Int16Array(n).fill(-1);
+  for(let i=0;i<n;i++)for(let m=0;m<M;m++)if(D.S[i*M+m]>R.Smax||D.H[i*M+m]>R.Hmax){first[i]=m;break}
+  const cnt=new Float64Array(M);for(let i=0;i<n;i++)if(first[i]>=0)cnt[first[i]]++;
+  const cdf=[];let a=0;for(let m=0;m<M;m++){a+=cnt[m];cdf.push(a/n)}
+  const el=f=>f.loc!==2,avgS=m=>p.fam.reduce((s,f)=>s+(el(f)?f.flow*Math.pow(1+f.growth,m/12)*f.ksp:0),0),avgH=m=>p.fam.reduce((s,f)=>s+(el(f)?f.flow*Math.pow(1+f.growth,m/12)*f.hf:0),0);
+  let trend=null;for(let m=0;m<180;m++)if(avgS(m)>R.Smax||avgH(m)>R.Hmax){trend=m+1;break}
+  return {cdf,p10:cdf.findIndex(c=>c>=.1),med:cdf.findIndex(c=>c>=.5),pEnd:cdf[M-1],pFirst:cdf[0],trend,head:1-Math.max(avgS(0)/R.Smax,avgH(0)/R.Hmax),
+    years:Array.from({length:p.years},(_,y)=>({y:y+1,pr:cdf[Math.min(M-1,(y+1)*12-1)]})),growth:p.fam.some(f=>Math.abs(f.growth)>1e-9)};
+}
+function satCard(p,S){
+  const mo=m=>m<0||m==null?'not within the horizon':`month ${m+1}`;
+  const trTxt=S.trend==null?'beyond 15 years (or never)':S.trend>12?`month ${S.trend} (about year ${f1.format(S.trend/12)})`:`month ${S.trend}`;
+  const read=S.pEnd<.05?`Within the simulated horizon the capacity holds: in ${pct(1-S.pEnd)} of scenarios it is never saturated.`
+    :S.pFirst>.5?`Capacity is insufficient from the start: in ${pct(S.pFirst)} of scenarios it saturates in the first month.`
+    :`With probability ${pct(S.pEnd)} capacity saturates at least once within the horizon; half of the scenarios ${S.med>=0?`see it saturate by ${mo(S.med)}`:'do not saturate it within the horizon'}.`;
+  return `<div class="card"><h2>When it saturates</h2>
+    <div class="note">Probability that, with the set demand (growth and seasonality included), the private warehouse's usable positions or handling capacity are exceeded at least once by the indicated month.</div>
+    <div class="grid3" style="margin:8px 0">
+      <div class="strat" style="--sc:var(--c-priv)"><h3>Saturation within the horizon</h3><div class="big">${pct(S.pEnd)}</div><div class="muted">of scenarios</div></div>
+      <div class="strat" style="--sc:var(--c-3pl)"><h3>First 1 in 10 scenarios</h3><div class="big" style="font-size:20px">${mo(S.p10)}</div><div class="muted">median: ${mo(S.med)}</div></div>
+      <div class="strat" style="--sc:var(--c-hyb)"><h3>Headroom today</h3><div class="big">${S.head>=0?pct(S.head):'−'+pct(-S.head)}</div><div class="muted">average demand vs usable positions<br>trend only: ${trTxt}</div></div>
+    </div>
+    <div class="grid2"><div id="chSat"></div>
+    <div><table><thead><tr><th>By end of year</th><th>Saturation probability</th></tr></thead><tbody>${S.years.map(y=>`<tr><td>${y.y}</td><td>${pct(y.pr)}</td></tr>`).join('')}</tbody></table></div></div>
+    <div class="note" style="margin-top:6px"><b>Reading</b>: ${read} ${S.growth?'':'No family has a growth rate set: saturation depends only on seasonality and uncertainty; for a longer-term view, set an annual growth rate in the families table. '}The “trend” ignores seasonality and noise: it is the month in which average demand exceeds capacity. The simulated horizon is at most 5 years.</div></div>`;
+}
+/* ---- leve per aumentare la domanda sostenibile ---- */
+function leverAnalysis(p,dr,R){
+  const n=Math.min(p.N,600),base=R.bmax,out=[];
+  const run=(label,desc,mut,cost,note,warn)=>{const q=cloneP(p);mut(q);recalcKsp(q);const r=capBase(q,dr,n);out.push({label,desc,bmax:r.bmax,gain:r.bmax-base,cost,note,warn})};
+  const dC=p.cap*.1;
+  run('More positions',`+10% pallet positions (+${f0.format(Math.round(dC))})`,q=>{q.cap=p.cap*1.1},dC*(p.cPos+p.taxPos)+capexAnnRaw(p,p.capexPos*dC),'Cost: fixed cost per position, property taxes and depreciation of the additional positions.');
+  run('Maximum utilization',`+5 points (${pct(p.util)} → ${pct(Math.min(1,p.util+.05))})`,q=>{q.util=Math.min(1,q.util+.05)},0,'No cost in the model, but above 75–80% there is usually congestion and productivity loss, which are not modelled.',p.util+.05>.85);
+  run('Pallets handled per position','+25% (equipment, shifts, automation)',q=>{q.hpp*=1.25},null,'Requires equipment or automation: cost not modelled.');
+  run('Fewer days of cover','−10% cover inventory',q=>q.fam.forEach(f=>f.cov*=.9),null,'More reorders and higher stockout risk (see the safety stock panel in Demand → Strategy).');
+  run('More accurate forecast','−30% demand variability',q=>{q.sigL*=.7;q.fam.forEach(f=>f.sigM*=.7)},null,'Requires investment in forecasting and data sharing with customers: cost not modelled.');
+  run('Lower required coverage',`−5 points (${pct(p.alpha)} → ${pct(Math.max(.5,p.alpha-.05))})`,q=>{q.alpha=Math.max(.5,q.alpha-.05)},0,'Exceeding capacity more often is accepted.');
+  if(p.ssOn)run('Lower safety stock',`service level ${pct(p.slevel)} → ${pct(Math.max(.5,p.slevel-.05))}`,q=>{q.slevel=Math.max(.5,q.slevel-.05)},0,'More stockouts: see the cost of an unserved pallet.');
+  const cand=p.fam.map((f,i)=>({i,s:f.flow*f.ksp,ok:f.loc===0})).filter(x=>x.ok).sort((a,b)=>b.s-a.s)[0];
+  if(cand&&p.fam.length>1){
+    const f=p.fam[cand.i],Db=buildDemand(p,dr,300,1),c0=evalCost(p,Db,'hyb',p.cap).mean,q2=cloneP(p);q2.fam[cand.i].loc=2;
+    const c1=evalCost(q2,buildDemand(q2,dr,300,1),'hyb',p.cap).mean;
+    run(`Outsource «${f.name}»`,'the family with the most inventory moves to the contract warehouse',q=>{q.fam[cand.i].loc=2},c1-c0,'Cost: difference in hybrid cost at the set demand (contract rates, fee, onboarding).');
+  }
+  out.sort((a,b)=>b.gain-a.gain);
+  out.forEach(o=>{if(o.gain<=.005*base&&!/More positions|required coverage|Outsourc/.test(o.label))o.note+=` No gain: the limit is ${R.storageBound?'storage, not handling':'handling, not storage'}.`});
+  return out;
+}
+function levCard(p,R){
+  const L=R.lev,sg=v=>(v>=0?'+':'−')+f0.format(Math.abs(Math.round(v)));
+  const eff=L.filter(o=>o.gain>0&&o.cost>0).sort((a,b)=>a.cost/a.gain-b.cost/b.gain)[0],top=L[0];
+  return `<div class="card"><h2>Levers to increase sustainable demand</h2>
+    <div class="note">Each lever is applied on its own to the current situation (sustainable demand ${f0.format(Math.round(R.bmax))} pallets/month, bottleneck: ${R.storageBound?'storage':'handling'}). Sorted by gain.</div>
+    <div style="overflow-x:auto"><table class="diag"><thead><tr><th>Lever</th><th>Action</th><th>Sustainable demand</th><th>Gain (pallets/month)</th><th>Cost (€/year)</th><th>€/year per additional pallet/month</th><th>Notes</th></tr></thead><tbody>
+    ${L.map(o=>`<tr><td><b>${esc(o.label)}</b></td><td>${esc(o.desc)}</td><td>${f0.format(Math.round(o.bmax))}</td><td ${o.gain>0.5?'style="color:var(--ok);font-weight:700"':''}>${sg(o.gain)} (${(o.gain>=0?'+':'−')+pct(Math.abs(o.gain)/R.bmax)})</td><td>${o.cost==null?'n/m':o.cost===0?'0':f0.format(Math.round(o.cost))}</td><td>${o.cost>0&&o.gain>0.5?f0.format(Math.round(o.cost/o.gain)):'—'}</td><td>${o.warn?'<span class="flag">⚠</span> ':''}${esc(o.note)}</td></tr>`).join('')}</tbody></table></div>
+    <div class="note" style="margin-top:6px"><b>Reading</b>: the lever with the largest gain is <b>${esc(top.label)}</b> (${sg(top.gain)} pallets/month, ${pct(top.gain/R.bmax)}).${eff?` Among those with a calculated cost, the cheapest per pallet/month gained is <b>${esc(eff.label)}</b> (about ${eur(eff.cost/eff.gain)}/year per additional pallet/month).`:''} “n/m” = cost not modelled; zero-cost levers are not free in reality: they shift risk or service quality.</div></div>`;
+}
+function renderMode2(p,R){
+  const bl={hyb:'Hybrid (current capacity + public)',priv:'Private only (current capacity, with penalties)',pub:'Public only (pay per use)',tpl:'Contract warehouse only'};
+  let bud='';
+  if(R.budgetRows){
+    bud=`<div class="card"><h2>Maximum sustainable demand with a budget of ${eur(p.budget)}/year</h2>
+      <table><thead><tr><th>Solution</th><th>Pallets/month (total)</th><th>Pallets/year</th></tr></thead><tbody>${R.budgetRows.map(({kind,x})=>{
+      const v=x===null||x===Infinity?x:x*p.flowTot;
+      return `<tr><td><span style="color:${COLOR[kind]}">●</span> ${bl[kind]}</td><td>${v===null?'<span class="flag">insufficient budget</span>':v===Infinity?'unlimited':f0.format(Math.round(v))}</td><td>${v===null||v===Infinity?'—':f0.format(Math.round(v*12))}</td></tr>`}).join('')}</tbody></table>
+      <div class="note" style="margin-top:6px">Expected cost ≤ budget, scaling all families proportionally, with the uncertainties as set. The pure private warehouse “copes” with high volumes only by paying the cost of unserved pallets. Private costs include depreciation (unless “already sunk”).</div></div>`;
+  }
+  const famRows=p.fam.map(f=>`<tr><td>${esc(f.name)}</td><td>${LOC_NAME[f.loc]}</td><td>${f0.format(Math.round(f.flow))}</td><td>${isFinite(R.smax)?f0.format(Math.round(f.flow*R.smax)):'—'}</td></tr>`).join('');
+  $('#resOut').innerHTML=`
+  <div class="grid3">
+    <div class="strat" style="--sc:var(--accent)"><h3>Sustainable demand (coverage ${pct(p.alpha)})</h3>
+      <div class="big">${isFinite(R.bmax)?f0.format(Math.round(R.bmax)):'—'}</div><div class="muted">pallets/month in total · ${isFinite(R.bmax)?f0.format(Math.round(R.bmax*12)):'—'} pallets/year</div>
+      <div class="note" style="margin-top:6px">Keeping the split across families, the horizon peak fits within the private warehouse capacity in ${pct(p.alpha)} of scenarios.</div></div>
+    <div class="strat" style="--sc:var(--c-priv)"><h3>Bottleneck</h3>
+      <div class="big">${R.storageBound?'Storage':'Handling'}</div>
+      <div class="kv" style="margin-top:6px"><span>Storage limit</span><span>${f0.format(Math.round(R.Fs))} pallets/month</span><span>Handling limit</span><span>${f0.format(Math.round(R.Fh))} pallets/month</span><span>Sustainable demand</span><span>${f0.format(Math.round(R.bmax))} pallets/month</span></div></div>
+    <div class="strat" style="--sc:var(--c-hyb)"><h3>Utilization at that demand</h3>
+      <div class="big">${pct(R.occMean)}</div><div class="muted">average occupancy of pallet positions</div>
+      <div class="kv" style="margin-top:6px"><span>Peak occupancy (P${f0.format(p.alpha*100)})</span><span>${pct(R.occPeak)}</span><span>Without uncertainty (seasonality only)</span><span>${f0.format(Math.round(R.bdet))} pallets/month</span></div></div>
+  </div>
+  <h2 class="sec">Details</h2>
+  <div class="card"><h2>Sustainable demand by family</h2><table><thead><tr><th>Family</th><th>Site</th><th>Set demand (pallets/month)</th><th>Sustainable demand (pallets/month)</th></tr></thead><tbody>${famRows}</tbody></table>
+    <div class="note" style="margin-top:6px">“External only” families do not occupy the private warehouse but are scaled together with the others. The requirements of the other families are summed: the internal allocation is not optimized in this mode.</div></div>
+  <div class="card"><h2>How much demand the warehouse can handle</h2>
+    <div class="note">As demand grows, both the probability that the peak is fully covered and the share of volume handled by the private warehouse decline (with families served in priority order).</div><div id="chE"></div></div>
+  <h2 class="sec">Target and limits</h2>
+  ${targetCard(p,R.tgt)}
+  ${overCard(p,R.over)}
+  <h2 class="sec">Utilization and levers</h2>
+  ${satCard(p,R.sat)}
+  ${levCard(p,R)}
+  ${bud}`;
+  reg('chSat',h=>lineChart(h,{series:[{name:'Cumulative utilization probability',color:'var(--c-3pl)',w:3,pts:R.sat.cdf.map((c,m)=>[m+1,c])}],xl:'horizon month',ydom:[0,1.02],fy:v=>f0.format(v*100)+'%',xt:Math.min(12,p.years*12),title:'Utilization probability'}));
+  if(R.over){const O=R.over,mk=[{x:R.bmax,label:'sustainable',row:0,color:'var(--accent)'}].concat(p.target>0?[{x:p.target,label:'target',row:1}]:[]);
+    reg('chO1',h=>lineChart(h,{series:[{name:'Current capacity, penalties',color:COLOR.priv,dash:'6 4',pts:O.pts.map(q=>[q.x,q.priv])},{name:'Current capacity + public',color:COLOR.pub,pts:O.pts.map(q=>[q.x,q.hyb])},{name:'Optimized hybrid (incl. expansion)',color:COLOR.hyb,w:3,pts:O.pts.map(q=>[q.x,q.opt])}],
+      xl:'total demand (pallets/month)',markers:mk,title:'Cost beyond the limit'}));
+    reg('chO2',h=>lineChart(h,{series:[{name:'Volume to public (current capacity)',color:COLOR.pub,pts:O.pts.map(q=>[q.x,q.share3])},{name:'Unserved volume (private only)',color:'var(--c-3pl)',dash:'6 4',pts:O.pts.map(q=>[q.x,q.uns])},{name:'Optimal size / current positions',color:COLOR.hyb,w:3,pts:O.pts.map(q=>[q.x,q.Copt/p.cap])}],
+      xl:'total demand (pallets/month)',fy:v=>f0.format(v*100)+'%',markers:mk,title:'Shares and optimal size'}))}
+  reg('chE',h=>lineChart(h,{series:[{name:'Probability that the peak is covered',color:'var(--c-priv)',pts:R.P},{name:'Share of volume handled by private',color:'var(--c-hyb)',dash:'6 4',pts:R.Fill}],
+    xl:'total demand (pallets/month)',ydom:[0,1.02],fy:v=>f0.format(v*100)+'%',markers:[{x:R.bmax,label:'sustainable',row:0,color:'var(--accent)'},{x:p.flowTot,label:'set demand',row:1}],title:'Coverage vs demand'}));
+}
+
+/* ============================ SENSIBILITÀ ============================ */
+const ampl=(q,f)=>q.fam.forEach(x=>{x.s=x.s.map(s=>Math.max(.05,1+(s-1)*f))});
+const SENS=[
+ ['Total demand',(q,f)=>q.fam.forEach(x=>x.flow*=f)],
+ ['Days of coverage (all)',(q,f)=>q.fam.forEach(x=>x.cov=Math.max(1,x.cov*f))],
+ ['Public tariffs',(q,f)=>{q.tStoreP*=f;q.tMovP*=f}],
+ ['Contract tariffs',(q,f)=>{q.tStore*=f;q.tMov*=f}],
+ ['Contract fee and minimum',(q,f)=>{q.tFee*=f;q.tMin*=f}],
+ ['Indexation and renewals',(q,f)=>{q.idxCon*=f;q.idxPub*=f;q.idxPriv*=f;q.renCon*=f}],
+ ['Private fixed costs',(q,f)=>{q.fixBase*=f;q.cPos*=f;q.taxPos*=f}],
+ ['Service level (safety stock)',(q,f)=>{q.slevel=Math.min(.999,Math.max(.5,1-(1-q.slevel)*f))}],
+ ['Private investment',(q,f)=>{q.capexPos*=f;q.capexFix*=f}],
+ ['Cost of capital (WACC)',(q,f)=>{q.wacc*=f}],
+ ['Residual value at end of life',(q,f)=>{q.salvPct=Math.min(.9,q.salvPct*f)}],
+ ['Private variable costs',(q,f)=>{q.cStore*=f;q.cMov*=f}],
+ ['Unserved pallet cost',(q,f)=>{q.penalty*=f}],
+ ['Seasonality amplitude',ampl],
+ ['Demand uncertainty',(q,f)=>{q.sigL*=f;q.fam.forEach(x=>x.sigM*=f)}],
+];
+const SENS_CAP=[
+ ['Pallet positions',(q,f)=>{q.cap*=f}],
+ ['Maximum utilization',(q,f)=>{q.util=Math.min(1,q.util*f)}],
+ ['Pallets handled per position',(q,f)=>{q.hpp*=f}],
+ ['Days of coverage (all)',(q,f)=>q.fam.forEach(x=>x.cov=Math.max(1,x.cov*f))],
+ ['Annual forecast error',(q,f)=>{q.sigL*=f}],
+ ['Monthly variability',(q,f)=>q.fam.forEach(x=>x.sigM*=f)],
+ ['Seasonality amplitude',ampl],
+ ['Uncovered-peak risk (1−α)',(q,f)=>{q.alpha=Math.min(.999,Math.max(.5,1-(1-q.alpha)*f))}],
+];
+function famSens(p){return p.fam.length>1?p.fam.map((fm,i)=>[`Demand · ${fm.name}`,(q,f)=>{q.fam[i].flow*=f}]):[]}
+function sensStrategy(p,dr){
+  const n=Math.min(p.N,300),pc=p.sensPct;
+  const run=q=>{recalcKsp(q);q.flowTot=q.fam.reduce((s,f)=>s+f.flow,0);const D=buildDemand(q,dr,n,1),A=analyze(q,D,{K:12,refine:true,R:4,light:true});return{best:A.best,cost:A[A.best].crit,C:A[A.best].C}};
+  const base=run(cloneP(p)),rows=[];
+  SENS.concat(famSens(p)).forEach(([label,fn])=>{const lo=cloneP(p),hi=cloneP(p);fn(lo,1-pc);fn(hi,1+pc);rows.push({label,lo:run(lo),hi:run(hi)})});
+  rows.forEach(r=>{r.dlo=r.lo.cost/base.cost-1;r.dhi=r.hi.cost/base.cost-1;r.flip=r.lo.best!==base.best||r.hi.best!==base.best;r.span=Math.max(Math.abs(r.dlo),Math.abs(r.dhi))});
+  rows.sort((a,b)=>b.span-a.span);
+  return {base,rows,pc};
+}
+function sensCap(p,dr){
+  const pc=p.sensPct,n=Math.min(p.N,1500);
+  const run=q=>{recalcKsp(q);q.flowTot=q.fam.reduce((s,f)=>s+f.flow,0);return capBase(q,dr,n).bmax};
+  const base=run(cloneP(p)),rows=[];
+  SENS_CAP.forEach(([label,fn])=>{const lo=cloneP(p),hi=cloneP(p);fn(lo,1-pc);fn(hi,1+pc);rows.push({label,lo:run(lo),hi:run(hi)})});
+  rows.forEach(r=>{r.dlo=r.lo/base-1;r.dhi=r.hi/base-1;r.span=Math.max(Math.abs(r.dlo),Math.abs(r.dhi))});
+  rows.sort((a,b)=>b.span-a.span);
+  return {base,rows,pc};
+}
+function tornadoSVG(rows,pc,caption){
+  const maxA=Math.max(.02,...rows.map(r=>r.span))*1.25;
+  const W=720,rh=34,lw=240,cw=W-lw-30,H=rows.length*rh+44,cx=lw+cw/2,sc=v=>v/maxA*(cw/2);
+  let svg=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Sensitivity tornado"><line class="axis" x1="${cx}" x2="${cx}" y1="8" y2="${H-26}"/>`;
+  rows.forEach((r,i)=>{
+    const y=12+i*rh;
+    svg+=`<text x="${lw-10}" y="${y+14}" text-anchor="end" style="fill:var(--ink)">${esc(r.label)}${r.flip?' ⚠':''}</text>`;
+    [[r.dlo,'var(--c-priv)',0],[r.dhi,'var(--c-3pl)',1]].forEach(([d,c,j])=>{
+      const w=Math.abs(sc(d)),x=d>=0?cx:cx-w,yy=y+j*11;
+      svg+=`<rect x="${x}" y="${yy}" width="${Math.max(1,w)}" height="9" fill="${c}" rx="2"/><text x="${d>=0?cx+w+4:cx-w-4}" y="${yy+8}" text-anchor="${d>=0?'start':'end'}" style="font-size:10px">${(d>=0?'+':'')+f1.format(d*100)}%</text>`;
+    });
+  });
+  return svg+`<text x="${cx}" y="${H-8}" text-anchor="middle">${caption}</text></svg>`;
+}
+function renderSensStrategy(p,S,be){
+  const {base,rows,pc}=S,flips=rows.filter(r=>r.flip).length;
+  const cell=x=>`${NAMES[x.best]}${x.best==='tpl'||x.best==='pub'||x.C<1?'':' '+f0.format(Math.round(x.C/10)*10)}<br><small>${eur(x.cost)}</small>`;
+  const bc=(d,sign)=>d?`<b>${(d.f>=1?'+':'')+(Math.abs(d.f-1)<.1?f1:f0).format((d.f-1)*100)}%</b> → <span style="color:${COLOR[d.to]}">${NAMES[d.to]}</span>`:`<span class="ok">no change</span> <small class="muted">${sign<0?'down to −75%':'up to +200%'}</small>`;
+  const bep=lb=>{const r=be&&be.par.find(x=>x.label===lb);return r?`${bc(r.down,-1)}<br>${bc(r.up,1)}`:'<span class="muted">—</span>'};
+  const tr=rows.map(r=>`<tr><td>${esc(r.label)}</td><td>${cell(r.lo)}</td><td>${cell(r.hi)}</td><td>${r.flip?'<span class="flag">changes</span>':'<span class="ok">stable</span>'}</td><td>${bep(r.label)}</td></tr>`).join('');
+  $('#sensOut').innerHTML=`
+  <div class="card ${flips?'':'reco'}"><div style="font-weight:700;font-size:16px">${flips===0?`The decision remains <b>${NAMES[base.best]}</b> in all tested cases (±${f0.format(pc*100)}%).`:`The decision changes for <span class="flag">${flips} of ${rows.length} parameters</span>: the recommendation (${NAMES[base.best]}) is sensitive to uncertain assumptions.`}</div>
+    <div class="note">Base case (${Math.min(p.N,300)} simulations): ${NAMES[base.best]}${(base.best==='tpl'||base.best==='pub')?'':' from '+f0.format(Math.round(base.C/10)*10)+' positions'}, ${eur(base.cost)}/year. Blue bars: −${f0.format(pc*100)}%, orange: +${f0.format(pc*100)}%. ⚠ = the best solution changes. Each parameter is varied on its own and the optimization (including private warehouse size) is re-run.</div></div>
+  <div class="card"><h2>Tornado of cost drivers</h2>${tornadoSVG(rows,pc,`change in the ${CRIT_LABEL[p.crit]} cost of the best solution vs the base case`)}</div>
+  <div class="card"><h2>Case details</h2><table><thead><tr><th>Parameter</th><th>−${f0.format(pc*100)}%</th><th>+${f0.format(pc*100)}%</th><th>Decision</th><th>Break-even (solution changes if…)</th></tr></thead><tbody>${tr}</tbody></table><div class="note" style="margin-top:6px">Break-even: the change in the parameter, on its own, that makes the cheapest solution change (computed for the main parameters, down to −75% / up to +200%). Thresholds close to ±15% indicate a fragile decision.</div></div>`;
+}
+function renderSensCap(p,S){
+  const {base,rows,pc}=S;
+  const tr=rows.map(r=>`<tr><td>${esc(r.label)}</td><td>${f0.format(Math.round(r.lo))}<br><small>${(r.dlo>=0?'+':'')+f1.format(r.dlo*100)}%</small></td><td>${f0.format(Math.round(r.hi))}<br><small>${(r.dhi>=0?'+':'')+f1.format(r.dhi*100)}%</small></td></tr>`).join('');
+  $('#sensOut').innerHTML=`
+  <div class="card reco"><div style="font-weight:700;font-size:16px">Baseline sustainable demand: ${f0.format(Math.round(base))} pallets/month (coverage ${pct(p.alpha)})</div>
+    <div class="note">Each parameter is varied on its own by ±${f0.format(pc*100)}% and the total sustainable demand is recalculated. Blue bars: −${f0.format(pc*100)}%, orange: +${f0.format(pc*100)}%.</div></div>
+  <div class="card"><h2>Tornado: effect on sustainable demand</h2>${tornadoSVG(rows,pc,'change in sustainable demand vs the base case')}</div>
+  <div class="card"><h2>Case details (pallets/month)</h2><table><thead><tr><th>Parameter</th><th>−${f0.format(pc*100)}%</th><th>+${f0.format(pc*100)}%</th></tr></thead><tbody>${tr}</tbody></table></div>`;
+}
+
+/* ============================ DIAGNOSTICA ============================ */
+function renderDiag(R){
+  const {p}=R,rows=[];
+  const add=(lvl,label,txt)=>rows.push({lvl,label,txt});
+  add('info','Version',`${VERSION}`);
+  add('info','Utilization and stock',`Maximum utilization ${pct(p.util)} (rule of thumb 75–80%); safety stock ${p.ssOn?'included, level '+pct(p.slevel)+' (z = '+f2.format(normInv(p.slevel))+')':'excluded'}.`);
+  add('info','Run',`${MODE_LABEL[p.mode]} · ${p.fam.length} families · ${p.N} scenarios × ${p.years*12} months · seed ${p.seed} · criterion ${CRIT_LABEL[p.crit]} · ${Math.round(R.ms)} ms`);
+  if(p.mode==='strategy'){
+    const {A,D}=R,sorted=rankKeys(A),b1=sorted[0],b2=sorted[1];
+    const sd=a=>{let m=0;for(const x of a)m+=x;m/=a.length;let s=0;for(const x of a)s+=(x-m)*(x-m);return Math.sqrt(s/Math.max(1,a.length-1))};
+    KEYS.forEach(k=>{const c=A[k].ev.costs,se=sd(c)/Math.sqrt(c.length),rel=se/A[k].ev.mean;
+      add(rel>.015?'warn':'ok',`Monte Carlo error · ${NAMES[k]}`,`±${eur(se)} on expected cost (${f2.format(rel*100)}%)${rel>.015?': increase the number of simulations.':'.'}`)});
+    const d=new Float64Array(D.n);for(let i=0;i<D.n;i++)d[i]=A[b2].ev.costs[i]-A[b1].ev.costs[i];
+    let md=0;for(const x of d)md+=x;md/=D.n;const z=md/(sd(d)/Math.sqrt(D.n)||1e-9);
+    add(Math.abs(z)<2?'warn':'ok','Distinguishability of the top two',`${NAMES[b1]} vs ${NAMES[b2]}: mean difference ${eur(md)}/year, ${f1.format(Math.abs(z))} standard errors (paired scenarios). ${Math.abs(z)<2?'Not distinguishable from sampling noise alone.':'Difference is statistically clear relative to sampling (not relative to parameter uncertainty: see Sensitivity).'}`);
+    const h=A.hyb.ev.costs,half=Math.floor(h.length/2);let m1=0,m2=0;for(let i=0;i<half;i++)m1+=h[i];for(let i=half;i<2*half;i++)m2+=h[i];m1/=half;m2/=half;
+    const cd=Math.abs(m1-m2)/((m1+m2)/2);
+    add(cd>.03?'warn':'ok','Convergence (hybrid)',`Mean cost of first half vs second half of scenarios: gap ${f2.format(cd*100)}%.`);
+    if(A.hyb.C>=1){
+      const Sm=A.hyb.C*p.util;let over=0;for(let i=0;i<D.n;i++){for(let m=0;m<D.M;m++)if(D.S[i*D.M+m]>Sm){over++;break}}
+      add('info','Use of public warehouse (hybrid)',`In ${pct(over/D.n)} of scenarios at least one month exceeds the private warehouse positions; ${pct(A.hyb.ev.share3)} of volumes go to the external provider.`);
+    }
+    add(A.priv.ev.shareUns>.05?'warn':'info','Unserved volumes (pure private)',`${pct(A.priv.ev.shareUns)} of volumes cannot be served at the optimal size; unserved pallet cost included.`);
+    if(p.fam.some(f=>f.loc!==0))add('info','Site constraints',p.fam.filter(f=>f.loc!==0).map(f=>`${esc(f.name)}: ${LOC_NAME[f.loc]}`).join(' · ')+'. Pure solutions that violate them are penalized with the unserved pallet cost.');
+    add('info','Priority in private warehouse (hybrid)',A.hyb.ev.order.length?A.hyb.ev.order.map((f,i)=>`${i+1}. ${esc(p.fam[f].name)}`).join(' · ')+' (the other families never enter the private warehouse).':'No family is worth placing in the private warehouse.');
+    const edge=A.hyb.C/A.hyb.curve[A.hyb.curve.length-1].C;
+    add(edge>.97?'warn':A.hyb.C<1?'info':'ok','Optimum at grid edge',edge>.97?'The optimal hybrid size coincides with the maximum explored: the external provider is not needed, it is a pure private warehouse.':A.hyb.C<1?'Optimum at zero: no own warehouse is worthwhile (pay-per-use public).':'Optimum is inside the explored grid.');
+    const flips=R.sens.rows.filter(r=>r.flip).length;
+    add(flips?'warn':'ok','Decision robustness',flips?`The best solution changes with ±${f0.format(p.sensPct*100)}% for ${flips} of ${R.sens.rows.length} parameters.`:`Stable with ±${f0.format(p.sensPct*100)}% on all tested parameters.`);
+    if(p.capexSunk)add('info','Existing investment','“Already sunk” option: the investment in existing positions does not weigh on the comparison (marginal decision, not a return-on-investment decision).');
+  }else{
+    const M=R.m2,tail=Math.round(p.N*(1-p.alpha));
+    add(tail<30?'warn':'ok','Peak quantile precision',`${tail} scenarios in the tail beyond ${pct(p.alpha)}${tail<30?': low precision, increase simulations or reduce α.':'.'}`);
+    add('info','Stochastic vs deterministic',`Without uncertainty, sustainable demand would be ${f0.format(Math.round(M.bdet))} pallets/month; with uncertainty and α = ${pct(p.alpha)} it falls to ${f0.format(Math.round(M.bmax))} (${pct(M.bmax/M.bdet-1)}).`);
+    add('info','Bottleneck',M.storageBound?'Storage (maximum utilization × positions).':'Handling (pallets handled per position).');
+    if(M.budgetRows&&M.budgetRows.some(r=>r.x===null))add('warn','Budget','For at least one solution the budget does not even cover fixed costs.');
+  }
+  R.warnings.forEach(w=>add('warn','Input check',w));
+  const ic={ok:'<span class="ok">✔</span>',warn:'<span class="flag">⚠</span>',info:'<span class="muted">ℹ</span>'};
+  $('#diagRun').innerHTML=`<table class="diag"><tbody>${rows.map(r=>`<tr><td>${ic[r.lvl]} ${r.label}</td><td>${r.txt}</td></tr>`).join('')}</tbody></table>`;
+}
+
+/* ============================ ORCHESTRAZIONE ============================ */
+let RUN=null,STALE=false;
+function setTab(id){
+  document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x.dataset.tab===id));
+  document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('on',x.id===id));
+  redraw();window.scrollTo({top:0});
+}
+function updateBanners(){
+  const b=STALE?`<div class="card warnbox"><span>⚠ You changed the parameters after the last run: what you see refers to the run parameters, not the current ones.</span><button data-goto="t1">Go to inputs</button></div>`:'';
+  ['#ban2','#ban3','#ban4'].forEach(s=>$(s).innerHTML=b);
+}
+
+/* ---- casi d'esempio ---- */
+const F=(name,flow,cov,lt,growth,seas,seasInt,sigM,sp,hf,loc)=>({name,flow,cov,lt,growth,seas,seasInt,sigM,sp,hf,loc,hist:null});
+const CASES={
+ ecom:{msg:'E-commerce: strong Q4 peak, sustained growth, high uncertainty, very costly stockouts (lost sales).',
+  v:{years:3,sigL:20,corr:60,penalty:60,tStoreP:14,tMovP:8,cap:4000,util:80,slevel:97,soCost:200},
+  fam:[F('Best sellers',1800,10,4,8,'retail',140,16,1,1.2,0),F('Mid-range catalog',1200,25,7,5,'retail',120,12,1,1,0),F('Long tail',500,70,14,3,'flat',100,9,1,.5,0)]},
+ food:{msg:'Food and beverages: summer seasonality, high turnover, fresh products must be held by an equipped external operator (“External only”).',
+  v:{years:2,sigL:15,corr:40,penalty:40,util:82,slevel:96,cap:2500,cPos:60,fixBase:140000,capexPos:240,tStore:8.5,tMov:5,tFee:12000,tMin:600,tStoreP:12,tMovP:7},
+  fam:[F('Packaged ambient',1500,20,5,1,'gen',100,8,1,1,0),F('Beverages',1200,15,5,2,'bev',130,10,1.3,1.1,0),F('Chilled fresh',700,7,2,3,'flat',100,12,1,1.4,2)]},
+ ind:{msg:'Industrial B2B: stable, predictable demand, long horizon, line stoppages due to missing spare parts are very costly.',
+  v:{years:5,sigL:5,corr:70,penalty:200,wacc:8,life:15,util:80,slevel:98,cap:3300,soCost:300,tStoreP:17,tMovP:10,tStore:13,tMov:8,tFee:40000,cPos:35,fixBase:70000},
+  fam:[F('Spare parts',600,45,14,1,'flat',100,4,1,.7,0),F('Components',900,30,10,2,'flat',100,3,1.2,.8,0),F('Finished goods',700,20,7,2,'flat',100,4,1,1,0)]},
+ pharma:{msg:'Pharmaceutical: very high service, very high service-failure penalty, two families must stay in the own warehouse (“Private only”).',
+  v:{years:5,sigL:8,corr:60,penalty:150,soCost:400,slevel:99,cPos:55,tFee:30000,util:78,cap:3100},
+  fam:[F('Temperature-controlled drugs',700,15,5,3,'flat',100,6,1,1.3,1),F('Standard drugs',900,25,7,2,'flat',100,5,1,1,1),F('Medical devices',600,40,10,4,'flat',100,6,1.4,.8,0)]},
+};
+function loadCase(k){
+  const c=CASES[k];if(!c)return;
+  buildForm();document.querySelector('input[name=mode][value=strategy]').checked=true;document.body.dataset.mode='strategy';
+  for(const id in c.v)setVal(id,c.v[id]);
+  FAMS=c.fam.map(f=>({...f}));renderFams();
+  setStat('Case loaded. '+c.msg+' Indicative values: feel free to change them.','ok');markStale();
+}
+/* ---- controlli di coerenza ---- */
+function checkParams(p){
+  const w=[];
+  if(p.tStoreP<p.tStore||p.tMovP<p.tMov)w.push('Public warehouse tariffs are lower than contract tariffs: normally the contract costs less in exchange for commitment, otherwise it can never be worthwhile.');
+  if(p.util>.9)w.push(`Maximum utilization ${pct(p.util)}: above 90% the private warehouse risks congestion (rule of thumb is 75–80%).`);
+  if(p.util<.6)w.push(`Maximum utilization ${pct(p.util)}: very low, you pay for space that stays empty.`);
+  if(p.mode==='strategy'&&p.tMin>p.stockAvg*1.1&&p.stockAvg>0)w.push(`The contract minimum (${f0.format(p.tMin)} positions) exceeds the estimated average inventory (${f0.format(Math.round(p.stockAvg))}): you would pay for positions that are always empty.`);
+  if(p.penalty<p.tStoreP+p.tMovP&&p.penalty>0)w.push(`The cost of an unserved pallet (${f0.format(p.penalty)} €) is below the public tariff: the model would find it cheaper to leave demand unserved than to serve it, so the Private solution loses meaning. Set it above the public cost per pallet (storage + handling).`);
+  if(p.years>p.life)w.push(`The horizon (${p.years} years) exceeds the useful life of the investment (${p.life}).`);
+  if(p.wacc>.2||p.wacc<.01)w.push(`Cost of capital ${pct(p.wacc)}: unusual value.`);
+  if(p.fam.some(f=>f.sigM>.3))w.push('A family has monthly variability above 30%: very high value.');
+  if(p.flowTot<=0)w.push('Total demand is zero.');
+  return w.filter(Boolean);
+}
+function updateWarn(){
+  const b=$('#warnBox');if(!b)return;
+  let w=[];try{w=checkParams(readParams())}catch(e){}
+  b.innerHTML=w.length?`<div class="warn"><b>Check these values</b> (they do not block the run)<ul>${w.map(x=>'<li>'+esc(x)+'</li>').join('')}</ul></div>`:'';
+}
+function markStale(){updateCapexOut();updateFamTot();updateWarn();if(RUN&&!STALE){STALE=true;updateBanners()}}
+function showValidation(v){
+  $('#runMsgs').innerHTML=v.errors.map(e=>`<div class="err">✖ ${e}</div>`).join('')+v.warnings.map(w=>`<div class="flag">⚠ ${w}</div>`).join('')||'Parameters valid.';
+}
+async function runSim(){
+  const p=readParams(),v=validate(p);showValidation(v);
+  if(v.errors.length)return;
+  const btn=$('#bRun');btn.disabled=true;btn.textContent='Calculating…';
+  const step=async(s,pc)=>{$('#ovlS').textContent=s;$('#ovlB').style.width=pc+'%';await new Promise(r=>setTimeout(r,25))};
+  $('#ovl').classList.add('on');
+  try{
+    await step('Generating demand scenarios…',5);
+    const t0=performance.now(),dr=getDraws(Math.max(p.N,500),p.seed);DRAW=[];
+    const R={p,warnings:v.warnings};
+    if(p.mode==='strategy'){
+      await step('Optimizing the four solutions…',15);
+      const D=buildDemand(p,dr,p.N,1),A=analyze(p,D,{K:40,refine:true});
+      await step('Analyzing across volumes…',45);
+      const vs=volumeSweep(p,dr);
+      await step('Sensitivity analysis…',65);
+      R.sens=sensStrategy(p,dr);
+      await step('Computing break-even points…',80);
+      R.be=breakEvens(p,dr,vs,A.best);
+      await step('Building results…',90);
+      renderTab1(p,D,A,vs,R.be);R.D=D;R.A=A;R.vs=vs;renderSensStrategy(p,R.sens,R.be);
+    }else{
+      await step('Computing sustainable demand…',20);
+      R.m2=computeMode2(p,dr);
+      await step('Sensitivity analysis…',70);
+      R.sens=sensCap(p,dr);
+      await step('Building results…',90);
+      renderMode2(p,R.m2);renderSensCap(p,R.sens);
+    }
+    R.ms=performance.now()-t0;RUN=R;STALE=false;
+    renderDiag(R);updateBanners();
+    $('#runInfo').textContent=`${MODE_LABEL[p.mode]} · ${p.fam.length} families · ${p.N} scenarios × ${p.years*12} months · seed ${p.seed} · criterion ${CRIT_LABEL[p.crit]}`;
+    document.querySelectorAll('.tabs button[disabled]').forEach(b=>b.disabled=false);
+    $('#foot').textContent=`Last run: ${Math.round(R.ms)} ms`;
+    $('#runMsgs').innerHTML=`<span class="ok">Run completed in ${Math.round(R.ms)} ms.</span>`+v.warnings.map(w=>`<div class="flag">⚠ ${w}</div>`).join('');
+    renderScen();
+    setTab('t2');
+  }catch(e){console.error(e);$('#runMsgs').innerHTML=`<div class="err">Error: ${esc(e.message)} (see the log at the bottom of the page)</div>`}
+  finally{$('#ovl').classList.remove('on');btn.disabled=false;btn.textContent='▶ Run simulation'}
+}
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.id==='seasPreset'){applyPreset(t.value);markStale();return}
+  if(t.id&&t.id.startsWith('seas'))$('#seasPreset').value='Personalizzato';
+  if(t.name==='mode')document.body.dataset.mode=t.value;
+  if(t.classList&&t.classList.contains('famin')){
+    const f=FAMS[+t.dataset.fi],k=t.dataset.fk;
+    f[k]=(k==='name'||k==='seas')?t.value:parseFloat(t.value);
+    if(k==='loc')f.loc=+t.value;
+    if(k==='name'){const ht=$('#histTarget');if(ht)[...ht.options].forEach(o=>{if(o.value===String(t.dataset.fi))o.textContent=t.value})}
+    markStale();return;
+  }
+  if(t.classList&&t.classList.contains('in'))markStale();
+});
+document.addEventListener('click',e=>{
+  const g=e.target.closest('[data-goto]');if(g)setTab(g.dataset.goto);
+  const d=e.target.closest('[data-delfam]');
+  if(d&&FAMS.length>1){FAMS.splice(+d.dataset.delfam,1);renderFams();markStale()}
+});
+document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{if(!b.disabled)setTab(b.dataset.tab)}));
+let rz;window.addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(redraw,120)});
+$('#bRun').onclick=runSim;
+$('#bRandom').onclick=randomize;
+$('#bAddFam').onclick=()=>{if(FAMS.length<FAM_MAX){FAMS.push(newFam(FAMS.length));renderFams();markStale()}};
+$('#bExport').onclick=()=>download('warehouse-scenario.json',JSON.stringify(collect(),null,2),'application/json');
+$('#bExportCsv').onclick=()=>{
+  const num=v=>/^-?\d+(\.\d+)?$/.test(String(v))?+v:v,rows=[['id','parameter','value','unit']];
+  SCHEMA.forEach(s=>s.items.forEach(([id,label,unit])=>rows.push([id,label,num($('#in_'+id).value),unit])));
+  ['crit','N','seed'].forEach(id=>rows.push([id,id,num($('#in_'+id).value),'']));
+  rows.push(['modalita',document.querySelector('input[name=mode]:checked').value]);
+  rows.push(['stagionalita',...[...Array(12).keys()].map(i=>num($('#seas'+i).value))]);
+  FAMS.forEach((f,i)=>['name','seas','flow','cov','lt','growth','seasInt','sigM','sp','hf','loc'].forEach(k=>rows.push([`f${i+1}_${k}`,num(f[k])])));
+  downloadCsv('warehouse-parameters.csv',rows);
+};
+$('#bImport').onclick=()=>$('#fileIn').click();
+$('#fileIn').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  f.text().then(t=>{try{const r=importParams(t,f.name);renderFams();setStat(`Imported ${r.n} parameters from ${f.name}.${r.unk.length?' Not recognized: '+r.unk.join(', ')+'.':''}`,r.n?'ok':'flag');markStale()}catch(err){setStat('Invalid file: '+err.message,'flag')}})};
+$('#bHist').onclick=()=>$('#fileHist').click();
+$('#fileHist').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  f.text().then(t=>{try{setStat(importHistory(t),'ok');markStale()}catch(err){setStat('Invalid history: '+err.message,'flag')}})};
+$('#caseSel').onchange=e=>{loadCase(e.target.value);e.target.value=''};
+$('#bReset').onclick=()=>{buildForm();document.querySelector('input[name=mode][value=strategy]').checked=true;document.body.dataset.mode='strategy';setStat('Default values restored.','ok');markStale()};
+$('#bCsv').onclick=()=>{
+  if(!RUN)return;const {p}=RUN;let rows;
+  if(p.mode==='strategy'){
+    rows=[['solution','private_positions','expected_cost','p90','p95','criterion_cost','avg_utilization','service_level','full_service_prob','fulfillment_time_hours','activation_weeks','co2_t_year']];
+    KEYS.forEach(k=>{const st=stats(RUN.A[k].ev.costs),q=RUN.A[k].ev.kpi;rows.push([NAMES[k],Math.round(RUN.A[k].C),Math.round(st.mean),Math.round(st.p90),Math.round(st.p95),Math.round(RUN.A[k].crit),q.util==null?'':+q.util.toFixed(3),+q.service.toFixed(4),+q.pFull.toFixed(3),+q.lead.toFixed(1),q.act,+q.co2.toFixed(1)])});
+    rows.push([]);rows.push(['family','volume_pallets_month','hybrid_private_share','hybrid_external_share','private_served']);
+    p.fam.forEach((f,i)=>{const h=RUN.A.hyb.ev.fam[i],q=RUN.A.priv.ev.fam[i];rows.push([f.name,Math.round(h.vol/12),h.vol?+(h.priv/h.vol).toFixed(3):0,h.vol?+(h.three/h.vol).toFixed(3):0,q.vol?+(q.priv/q.vol).toFixed(3):0])});
+    rows.push([]);rows.push(['breakeven_volume_pallets_month','from','to']);
+    RUN.be.vol.forEach(v=>rows.push([Math.round(v.x),NAMES[v.from],NAMES[v.to]]));
+    rows.push([]);rows.push(['breakeven_parameter','change_down','new_solution_down','change_up','new_solution_up']);
+    RUN.be.par.forEach(r=>rows.push([r.label,r.down?+((r.down.f-1)*100).toFixed(0):'',r.down?NAMES[r.down.to]:'',r.up?+((r.up.f-1)*100).toFixed(0):'',r.up?NAMES[r.up.to]:'']));
+  }else{
+    const M=RUN.m2;rows=[['indicator','value'],['sustainable_demand_pallets_month',Math.round(M.bmax)],['deterministic_demand',Math.round(M.bdet)],['storage_limit',Math.round(M.Fs)],['handling_limit',Math.round(M.Fh)],['average_occupancy',+M.occMean.toFixed(3)]];
+    if(M.tgt){rows.push([]);rows.push(['target_demand',p.target],['required_capacity_positions',Math.round(M.tgt.Creq)],['additional_positions',Math.round(M.tgt.delta)],['additional_facility_cost_eur_year',Math.round(M.tgt.extra)]);
+      rows.push([]);rows.push(['alternative','private_positions','expected_cost','p90','peak_in_private','external_volume','unserved']);
+      M.tgt.opts.forEach(o=>rows.push([o.label,Math.round(o.C),Math.round(o.mean),Math.round(o.p90),o.cover==null?'':+o.cover.toFixed(3),+o.share3.toFixed(3),+o.uns.toFixed(3)]))}
+    if(M.over){rows.push([]);rows.push(['demand_pallets_month','penalty_cost','cost_with_public','optimized_hybrid_cost','optimal_positions']);M.over.pts.forEach(q=>rows.push([Math.round(q.x),Math.round(q.priv),Math.round(q.hyb),Math.round(q.opt),Math.round(q.Copt)]))}
+    rows.push(['utilization_within_horizon',+M.sat.pEnd.toFixed(3)],['headroom_today',+M.sat.head.toFixed(3)]);
+    M.lev.forEach(o=>rows.push(['lever_'+o.label,Math.round(o.gain),o.cost==null?'':Math.round(o.cost)]));
+    if(M.budgetRows)M.budgetRows.forEach(r=>rows.push(['budget_'+NAMES[r.kind],r.x===null?'insufficient':r.x===Infinity?'unlimited':Math.round(r.x*p.flowTot)]));
+  }
+  downloadCsv('warehouse-results.csv',rows);
+};
+/* tema: solo chiaro / scuro (default = preferenza del sistema alla prima visita) */
+function setTheme(t){
+  document.documentElement.setAttribute('data-theme',t);
+  try{localStorage.setItem('wsTheme',t)}catch(e){}
+  document.querySelectorAll('#themeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));
+  redraw();
+}
+document.querySelectorAll('#themeSeg button').forEach(b=>b.onclick=()=>setTheme(b.dataset.t));
+let th=null;try{th=localStorage.getItem('wsTheme')}catch(e){}
+if(th!=='light'&&th!=='dark')th=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';
+setTheme(th);
+$('#ver').textContent=VERSION;document.title='Warehouse Simulator '+VERSION;
+
+/* ============================ CONFRONTO SCENARI ============================ */
+let SCEN=[];
+try{SCEN=JSON.parse(localStorage.getItem('wsScen')||'[]').filter(s=>s&&s.P)}catch(e){SCEN=[]}
+const saveScen=()=>{try{localStorage.setItem('wsScen',JSON.stringify(SCEN))}catch(e){}};
+function snapRun(){
+  if(!RUN)return null;const {p}=RUN;
+  const s={id:Date.now(),name:'Scenario '+(SCEN.length+1),mode:p.mode,ver:VERSION,P:JSON.parse(JSON.stringify(p))};
+  if(p.mode==='strategy'){
+    const A=RUN.A;s.best=A.best;s.r={};
+    KEYS.forEach(k=>{const st=stats(A[k].ev.costs),q=A[k].ev.kpi;s.r[k]={crit:A[k].crit,mean:st.mean,p90:st.p90,C:A[k].C,util:q.util,service:q.service,lead:q.lead,co2:q.co2,act:q.act}});
+  }else{const M=RUN.m2;s.m2={bmax:M.bmax,bdet:M.bdet,Fs:M.Fs,Fh:M.Fh,occMean:M.occMean,storageBound:M.storageBound,Creq:M.tgt?M.tgt.Creq:null,target:M.tgt?p.target:null}}
+  return s;
+}
+function addScenario(){
+  const s=snapRun();if(!s){setStat('Run a simulation first to save a scenario.','flag');return}
+  SCEN.push(s);if(SCEN.length>8)SCEN.shift();saveScen();renderScen();
+  const b=$('#bSave');if(b){b.textContent='✔ Saved';setTimeout(()=>b.textContent='＋ Save as scenario',1400)}
+}
+function paramDiff(ref,cur){
+  const out=[],fmt=(it,v)=>it[6]?f1.format(v*100)+'%':(typeof v==='number'?f2.format(v):String(v));
+  SCHEMA.forEach(sec=>sec.items.forEach(it=>{const id=it[0];if(ref[id]===undefined||cur[id]===undefined)return;if(Math.abs(ref[id]-cur[id])>1e-9)out.push(`${it[1]}: ${fmt(it,ref[id])} → ${fmt(it,cur[id])}`)}));
+  if(ref.crit!==cur.crit)out.push(`Criterion: ${CRIT_LABEL[ref.crit]} → ${CRIT_LABEL[cur.crit]}`);
+  if(ref.N!==cur.N)out.push(`Simulations: ${ref.N} → ${cur.N}`);
+  if(ref.seed!==cur.seed)out.push(`Seed: ${ref.seed} → ${cur.seed}`);
+  const L={flow:'demand',cov:'coverage',lt:'lead time',growth:'growth',sigM:'monthly var.',sp:'positions/pallet',hf:'handling',loc:'site',seasInt:'intensity'};
+  const nf2=Math.max(ref.fam.length,cur.fam.length);
+  if(ref.fam.length!==cur.fam.length)out.push(`Families: ${ref.fam.length} → ${cur.fam.length}`);
+  for(let i=0;i<Math.min(ref.fam.length,cur.fam.length);i++)Object.keys(L).forEach(k=>{const a=ref.fam[i][k],b=cur.fam[i][k];if(Math.abs(a-b)>1e-9)out.push(`${cur.fam[i].name} · ${L[k]}: ${k==='growth'||k==='sigM'||k==='seasInt'?f1.format(a*100)+'%':k==='loc'?LOC_NAME[a]:f2.format(a)} → ${k==='growth'||k==='sigM'||k==='seasInt'?f1.format(b*100)+'%':k==='loc'?LOC_NAME[b]:f2.format(b)}`)});
+  return out;
+}
+function barChart(host,groups){
+  const W=Math.max(320,host.clientWidth||700),H=280,m={l:60,r:12,t:14,b:46},iw=W-m.l-m.r,ih=H-m.t-m.b;
+  const ymax=Math.max(...groups.flatMap(g=>g.bars.map(b=>b.v)))*1.1,Y=v=>m.t+ih-v/ymax*ih,gw=iw/groups.length,bw=Math.min(40,gw*.8/KEYS.length);
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="Cost comparison across scenarios">`;
+  niceTicks(0,ymax,5).forEach(tk=>{s+=`<line class="grid" x1="${m.l}" x2="${W-m.r}" y1="${Y(tk)}" y2="${Y(tk)}"/><text x="${m.l-6}" y="${Y(tk)+4}" text-anchor="end">${eurK(tk)}</text>`});
+  groups.forEach((g,gi)=>{
+    const x0=m.l+gi*gw+(gw-bw*KEYS.length)/2;
+    g.bars.forEach((b,bi)=>{s+=`<rect x="${x0+bi*bw}" y="${Y(b.v)}" width="${bw-2}" height="${ih-(Y(b.v)-m.t)}" fill="${COLOR[b.k]}" rx="2" ${b.best?'stroke="var(--ink)" stroke-width="2"':''}><title>${g.label} · ${NAMES[b.k]}: ${eur(b.v)}</title></rect>`});
+    s+=`<text x="${m.l+gi*gw+gw/2}" y="${H-m.b+16}" text-anchor="middle" style="fill:var(--ink)">${esc(g.label.length>18?g.label.slice(0,17)+'…':g.label)}</text>`;
+  });
+  s+=`<line class="axis" x1="${m.l}" x2="${W-m.r}" y1="${m.t+ih}" y2="${m.t+ih}"/></svg>`;
+  host.innerHTML=`<div class="lg">${KEYS.map(k=>`<span><b style="background:${COLOR[k]}"></b>${NAMES[k]}</span>`).join('')}<span>black border = cheapest</span></div>`+s;
+}
+function renderScen(){
+  DRAW=DRAW.filter(x=>x[0]!=='chS');
+  const out=$('#scenOut');if(!out)return;
+  if(!SCEN.length){out.innerHTML='<div class="card note">No scenario saved.</div>';return}
+  const head=(arr)=>`<tr><th>Item</th>${arr.map(s=>`<th><input class="scname" data-sid="${s.id}" value="${esc(s.name)}" style="width:130px;text-align:right"> <button data-delscen="${s.id}" title="Delete">✕</button></th>`).join('')}</tr>`;
+  let h='';
+  const st=SCEN.filter(s=>s.mode==='strategy'),cp=SCEN.filter(s=>s.mode==='cap');
+  if(st.length){
+    const ref=st[0],cr=s=>s.r[s.best].crit;
+    const row=(label,fn,cls)=>`<tr><td>${label}</td>${st.map((s,i)=>`<td ${cls?`style="${cls(s,i)}"`:''}>${fn(s,i)}</td>`).join('')}</tr>`;
+    const dlt=(s,i)=>i===0?'<small class="muted"> reference</small>':` <small class="${cr(s)<=cr(ref)?'ok':'flag'}">${(cr(s)>=cr(ref)?'+':'')+f1.format((cr(s)/cr(ref)-1)*100)}%</small>`;
+    const minK=s=>s.best;
+    h+=`<div class="card"><h2>Demand → Strategy</h2><div style="overflow-x:auto"><table class="diag scen"><thead>${head(st)}</thead><tbody>
+      ${row('Recommended solution',s=>`<b style="color:${COLOR[s.best]}">${NAMES[s.best]}</b>`)}
+      ${row('Cost of recommended (€/year)',(s,i)=>`<b>${f0.format(Math.round(cr(s)))}</b>${dlt(s,i)}`)}
+      ${KEYS.map(k=>row('Cost · '+NAMES[k],s=>f0.format(Math.round(s.r[k].crit)),s=>minK(s)===k?'font-weight:700':'')).join('')}
+      ${row('Private positions (hybrid / private)',s=>`${s.r.hyb.C<1?'—':f0.format(Math.round(s.r.hyb.C/10)*10)} / ${f0.format(Math.round(s.r.priv.C/10)*10)}`)}
+      ${row('Service (recommended)',s=>pct(s.r[s.best].service))}
+      ${row('Average utilization (recommended)',s=>s.r[s.best].util==null?'—':pct(s.r[s.best].util))}
+      ${row('Order fulfillment time (recommended)',s=>f1.format(s.r[s.best].lead)+' h')}
+      ${row('CO₂ (recommended)',s=>f1.format(s.r[s.best].co2)+' t/year')}
+      ${row('Criterion · simulations',s=>`${CRIT_LABEL[s.P.crit]} · ${s.P.N}`)}
+      ${row('Parameters differing from reference',(s,i)=>{if(i===0)return'<span class="muted">—</span>';const d=paramDiff(ref.P,s.P);return d.length?`<small>${d.slice(0,8).map(esc).join('<br>')}${d.length>8?`<br>+ ${d.length-8} more`:''}</small>`:'<span class="muted">none</span>'})}
+    </tbody></table></div><div class="note" style="margin-top:6px">Green = lower cost than the reference, orange = higher. The cheapest solution of each scenario is in bold.</div></div>
+    <div class="card"><h2>Cost by scenario and solution</h2><div id="chS"></div></div>`;
+    const groups=st.map(s=>({label:s.name,bars:KEYS.map(k=>({k,v:s.r[k].crit,best:k===s.best}))}));
+    reg('chS',hh=>barChart(hh,groups));
+  }
+  if(cp.length){
+    const ref=cp[0],row=(label,fn)=>`<tr><td>${label}</td>${cp.map((s,i)=>`<td>${fn(s,i)}</td>`).join('')}</tr>`;
+    h+=`<div class="card"><h2>Capacity → Demand</h2><div style="overflow-x:auto"><table class="diag scen"><thead>${head(cp)}</thead><tbody>
+      ${row('Sustainable demand (pallets/month)',(s,i)=>`<b>${isFinite(s.m2.bmax)?f0.format(Math.round(s.m2.bmax)):'—'}</b>${i===0?'<small class="muted"> reference</small>':` <small>${(s.m2.bmax>=ref.m2.bmax?'+':'')+f1.format((s.m2.bmax/ref.m2.bmax-1)*100)}%</small>`}`)}
+      ${row('Without uncertainty',s=>f0.format(Math.round(s.m2.bdet)))}
+      ${row('Bottleneck',s=>s.m2.storageBound?'Storage':'Handling')}
+      ${row('Average occupancy',s=>pct(s.m2.occMean))}
+      ${row('Capacity required for the target',s=>s.m2.Creq==null?'—':`${f0.format(Math.round(s.m2.Creq/10)*10)} positions (target ${f0.format(s.m2.target)})`)}
+      ${row('Parameters differing from reference',(s,i)=>{if(i===0)return'<span class="muted">—</span>';const d=paramDiff(ref.P,s.P);return d.length?`<small>${d.slice(0,8).map(esc).join('<br>')}${d.length>8?`<br>+ ${d.length-8} more`:''}</small>`:'<span class="muted">none</span>'})}
+    </tbody></table></div></div>`;
+  }
+  out.innerHTML=h;
+  redraw();
+}
+document.addEventListener('input',e=>{const t=e.target;if(t.classList&&t.classList.contains('scname')){const s=SCEN.find(x=>String(x.id)===t.dataset.sid);if(s){s.name=t.value;saveScen()}}});
+document.addEventListener('click',e=>{const d=e.target.closest&&e.target.closest('[data-delscen]');if(d){SCEN=SCEN.filter(x=>String(x.id)!==d.dataset.delscen);saveScen();renderScen()}});
+$('#bSave').onclick=addScenario;
+$('#bSave2').onclick=()=>{addScenario()};
+$('#bScenClear').onclick=()=>{SCEN=[];saveScen();renderScen()};
+$('#bScenCsv').onclick=()=>{
+  const st=SCEN.filter(s=>s.mode==='strategy');if(!st.length)return;
+  const rows=[['item',...st.map(s=>s.name)],['recommended_solution',...st.map(s=>NAMES[s.best])],['recommended_cost',...st.map(s=>Math.round(s.r[s.best].crit))]];
+  KEYS.forEach(k=>rows.push(['cost_'+NAMES[k],...st.map(s=>Math.round(s.r[k].crit))]));
+  rows.push(['hybrid_positions',...st.map(s=>Math.round(s.r.hyb.C))],['private_positions',...st.map(s=>Math.round(s.r.priv.C))],['recommended_service',...st.map(s=>+s.r[s.best].service.toFixed(4))],['recommended_co2_t_year',...st.map(s=>+s.r[s.best].co2.toFixed(1))]);
+  rows.push(['differing_parameters',...st.map((s,i)=>i===0?'reference':paramDiff(st[0].P,s.P).join(' | '))]);
+  downloadCsv('scenario-comparison.csv',rows);
+};
+/* tooltip ⓘ */
+const tip=$('#tip');
+function showTip(el){tip.textContent=el.dataset.tip;tip.style.display='block';const r=el.getBoundingClientRect(),tw=tip.offsetWidth,th=tip.offsetHeight;
+  tip.style.left=Math.min(innerWidth-tw-8,Math.max(8,r.left+r.width/2-tw/2))+'px';let y=r.bottom+6;if(y+th>innerHeight-8)y=r.top-th-6;tip.style.top=y+'px'}
+const hideTip=()=>{tip.style.display='none'};
+document.addEventListener('pointerover',e=>{const el=e.target.closest&&e.target.closest('.info');if(el)showTip(el)});
+document.addEventListener('pointerout',e=>{if(e.target.closest&&e.target.closest('.info'))hideTip()});
+document.addEventListener('focusin',e=>{const el=e.target.closest&&e.target.closest('.info');if(el)showTip(el)});
+document.addEventListener('focusout',hideTip);
+document.addEventListener('click',e=>{const el=e.target.closest&&e.target.closest('.info');if(el){e.preventDefault();showTip(el)}else hideTip()},true);
+window.addEventListener('scroll',hideTip,true);
+$('#errCopy').onclick=()=>{const s=$('#errBody').textContent;try{navigator.clipboard.writeText(s)}catch(e){}};
+$('#errClear').onclick=()=>{ERRS.length=0;renderErrLog()};
+buildForm();
+renderScen();
+</script>
+</body>
+</html>
